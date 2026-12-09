@@ -75,10 +75,10 @@ function DetailBody({ app }: { app: Application }) {
       <div className="flex shrink-0 items-start gap-3.5 px-5 pt-1 pb-4 md:px-6 md:pt-6">
         <CompanyLogo name={app.company} size={52} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[22px] font-semibold">{app.company}</h2>
-          <p className="truncate text-[15px] text-muted">{app.role}</p>
+          <h2 className="text-[22px] font-semibold [overflow-wrap:anywhere]">{app.company}</h2>
+          <p className="mt-0.5 text-[15px] text-muted [overflow-wrap:anywhere]">{app.role}</p>
         </div>
-        <IconButton label="Close" onClick={closeDetail} className="-mt-1 -mr-1 bg-fg/5">
+        <IconButton label="Close" onClick={closeDetail} className="-mt-1 -mr-1 shrink-0 bg-fg/5">
           <X className="size-[18px]" />
         </IconButton>
       </div>
@@ -87,15 +87,26 @@ function DetailBody({ app }: { app: Application }) {
         <div className="flex flex-wrap items-center gap-1.5">
           <StatusPill status={app.status} />
           <PlatformBadge platform={app.platform} />
-          <span className="inline-flex h-6 items-center gap-1 rounded-full border border-line px-2.5 text-xs font-medium text-muted">
-            <MapPin className="size-3" /> {SETUP_META[app.setup]}
-            {app.location ? ` · ${app.location}` : ""}
+          <span className="inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-line px-2.5 text-xs font-medium text-muted">
+            {SETUP_META[app.setup]}
           </span>
-          <span className="inline-flex h-6 items-center rounded-full border border-line px-2.5 text-xs font-medium text-muted tabular-nums">
+          <span className="inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-line px-2.5 text-xs font-medium text-muted tabular-nums">
             Applied{" "}
             {formatDate(app.dateApplied, { month: "short", day: "numeric", year: "numeric" })}
           </span>
         </div>
+
+        {app.location && (
+          <div className="mt-3 flex min-w-0 items-start gap-2.5 rounded-[14px] border border-line bg-subtle/50 px-3.5 py-3">
+            <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" strokeWidth={1.75} />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-medium text-muted">Location</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed [overflow-wrap:anywhere]">
+                {app.location}
+              </p>
+            </div>
+          </div>
+        )}
 
         <div className="mt-5 flex items-center gap-3">
           <ProgressBar value={app.progress} status={app.status} className="h-1.5" />
