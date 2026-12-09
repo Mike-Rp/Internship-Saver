@@ -14,6 +14,7 @@ import {
 } from "../lib/notes";
 import { useStore } from "../lib/store";
 import useImagePreviews from "../lib/useImagePreviews";
+import DatePicker from "./DatePicker";
 import Lightbox from "./Lightbox";
 import {
   Button,
@@ -511,11 +512,10 @@ export default function NoteForm() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Deadline" htmlFor="n-deadline" optional>
-              <TextInput
+              <DatePicker
                 id="n-deadline"
-                type="date"
                 value={d.deadline ?? ""}
-                onChange={(e) => set("deadline", e.target.value)}
+                onChange={(value) => set("deadline", value)}
               />
             </Field>
             <div className="flex flex-col gap-1.5">

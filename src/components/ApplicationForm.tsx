@@ -26,6 +26,7 @@ import {
 } from "../lib/data";
 import { isUrl, normalizeUrl } from "../lib/notes";
 import useImagePreviews from "../lib/useImagePreviews";
+import DatePicker from "./DatePicker";
 import { useIsMobile, useStore } from "../lib/store";
 import { LinkPreview } from "./NoteForm";
 import {
@@ -678,12 +679,12 @@ function StepPlatform({
       </AnimatePresence>
 
       <Field label="Date applied" htmlFor="f-dateApplied" error={errors.dateApplied}>
-        <TextInput
+        <DatePicker
           id="f-dateApplied"
-          type="date"
           value={d.dateApplied}
           max={todayIso()}
-          onChange={(e) => set("dateApplied", e.target.value)}
+          allowClear={false}
+          onChange={(value) => set("dateApplied", value)}
           error={errors.dateApplied}
         />
       </Field>
@@ -805,11 +806,10 @@ function StepProgress({
         optional
         hint="We'll surface it on your dashboard."
       >
-        <TextInput
+        <DatePicker
           id="f-followUp"
-          type="date"
           value={d.followUp ?? ""}
-          onChange={(e) => set("followUp", e.target.value)}
+          onChange={(value) => set("followUp", value)}
         />
       </Field>
     </div>
