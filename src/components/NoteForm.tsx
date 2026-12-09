@@ -15,8 +15,14 @@ import {
 import { useStore } from "../lib/store";
 import useImagePreviews from "../lib/useImagePreviews";
 import useSubmissionGuard from "../lib/useSubmissionGuard";
-import { SCREENSHOT_ACCEPT, SCREENSHOT_HINT, validateScreenshots } from "../lib/screenshots";
+import {
+  NOTE_ATTACHMENT_LIMIT,
+  SCREENSHOT_ACCEPT,
+  SCREENSHOT_HINT,
+  selectScreenshots,
+} from "../lib/screenshots";
 import DatePicker from "./DatePicker";
+import AttachmentCount from "./AttachmentCount";
 import Lightbox from "./Lightbox";
 import {
   Button,
@@ -97,6 +103,7 @@ export default function NoteForm() {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const snapshot = useRef(draftSnapshot(blank()));
   const fileRef = useRef<HTMLInputElement>(null);
+  const imageList = useRef<string[]>([]);
 
   const requestClose = () => {
     if (saving || submission.isLocked() || confirmDiscard) return;
@@ -109,6 +116,7 @@ export default function NoteForm() {
     submission.reset();
     const initial = editing ? { ...blank(), ...editing } : blank();
     setD(initial);
+    imageList.current = initial.images;
     snapshot.current = draftSnapshot(initial);
     setConfirmDiscard(false);
     setTitleError(undefined);
@@ -119,14 +127,23 @@ export default function NoteForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteForm.open, noteForm.id]);
 
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
+    if (k === "images") imageList.current = v as string[];
+    setD((x) => ({ ...x, [k]: v }));
+  };
 
   const addImages = (files: File[]) => {
-    const { accepted, error } = validateScreenshots(files);
+    const { accepted, error } = selectScreenshots(
+      files,
+      imageList.current.length,
+      NOTE_ATTACHMENT_LIMIT,
+    );
     setImageError(error);
     const imgs = accepted.map(imagePreview);
     if (!imgs.length) return 0;
-    setD((x) => ({ ...x, images: [...x.images, ...imgs].slice(0, 12) }));
+    const images = [...imageList.current, ...imgs];
+    imageList.current = images;
+    setD((x) => ({ ...x, images }));
     // Local previews are instant; the shimmer mimics an upload so the state is visible.
     setLoading((l) => [...l, ...imgs]);
     imgs.forEach((src, i) =>
@@ -444,6 +461,7 @@ export default function NoteForm() {
 
           {/* Images */}
           <Field label="Screenshots / images" optional hint={SCREENSHOT_HINT} error={imageError}>
+            <AttachmentCount count={d.images.length} limit={NOTE_ATTACHMENT_LIMIT} />
             <input
               ref={fileRef}
               type="file"

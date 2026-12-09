@@ -65,6 +65,92 @@ afterEach(() => {
 
 describe("validation before screenshot preview creation", () => {
   it.each(["note", "application"])(
+    "shows the %s count and allocates previews only for remaining slots",
+    async (kind) => {
+      const limit = kind === "note" ? 12 : 8;
+      const images = Array.from(
+        { length: limit - 1 },
+        (_, index) => `https://storage.example/image-${index}`,
+      );
+      if (kind === "note") {
+        mocks.store.noteForm = { open: true, id: "existing" };
+        mocks.store.notes = [
+          {
+            id: "existing",
+            title: "Existing note",
+            platform: "other",
+            body: "",
+            links: [],
+            images,
+            reminder: false,
+            status: "toapply",
+            pinned: false,
+            createdAt: 0,
+          },
+        ];
+      } else
+        mocks.store.form = {
+          open: true,
+          id: null,
+          prefill: { company: "Company", role: "Intern", platform: "other", images },
+        };
+      render(kind === "note" ? <NoteForm /> : <ApplicationForm />);
+      if (kind === "application") {
+        const form = screen.getByRole("dialog").querySelector("form")!;
+        for (let step = 0; step < 3; step++) fireEvent.submit(form);
+        await screen.findByLabelText(/Notes/);
+      }
+      expect(screen.getByText(`${limit - 1} / ${limit} attachments`)).toBeTruthy();
+      const files = Array.from(
+        { length: 3 },
+        (_, index) => new File(["image"], `new-${index}.png`, { type: "image/png" }),
+      );
+      const picker = document.querySelector('input[type="file"]')!;
+      fireEvent.change(picker, { target: { files } });
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+      expect(mocks.create).toHaveBeenCalledWith(files[0]);
+      expect(screen.getByText(`${limit} / ${limit} attachments`)).toBeTruthy();
+      expect(screen.getByRole("alert").textContent).toContain("Skipped 2 extra images");
+      fireEvent.change(picker, { target: { files: [valid()] } });
+      expect(mocks.create).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("alert").textContent).toContain("Skipped 1 extra image");
+      fireEvent.click(screen.getByRole("button", { name: "Remove image 1" }));
+      expect(screen.getByText(`${limit - 1} / ${limit} attachments`)).toBeTruthy();
+      mocks.create.mockReturnValueOnce("blob:replacement");
+      fireEvent.change(picker, { target: { files: [valid()] } });
+      expect(mocks.create).toHaveBeenCalledTimes(2);
+      expect(screen.getByText(`${limit} / ${limit} attachments`)).toBeTruthy();
+    },
+  );
+
+  it("shares the note attachment count across rapid paste batches", () => {
+    mocks.store.noteForm = { open: true, id: "existing" };
+    mocks.store.notes = [
+      {
+        id: "existing",
+        title: "Note",
+        platform: "other",
+        body: "",
+        links: [],
+        images: Array.from({ length: 11 }, (_, index) => `https://storage.example/${index}`),
+        reminder: false,
+        status: "toapply",
+        pinned: false,
+        createdAt: 0,
+      },
+    ];
+    render(<NoteForm />);
+    act(() => {
+      fireEvent.paste(document, { clipboardData: { files: [valid(), valid()] } });
+      fireEvent.paste(document, { clipboardData: { files: [valid(), valid()] } });
+    });
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("12 / 12 attachments")).toBeTruthy();
+    expect(mocks.toast).toHaveBeenCalledWith("Image pasted", "neutral");
+    expect(mocks.toast).not.toHaveBeenCalledWith("2 images pasted", "neutral");
+  });
+
+  it.each(["note", "application"])(
     "creates previews only for valid files in the %s picker",
     async (kind) => {
       render(kind === "note" ? <NoteForm /> : <ApplicationForm />);

@@ -7,6 +7,8 @@ export const SCREENSHOT_TYPES: readonly string[] = [
 export const SCREENSHOT_ACCEPT = SCREENSHOT_TYPES.join(",");
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 export const SCREENSHOT_HINT = "PNG, JPG, WebP, or GIF. Up to 5 MB per image.";
+export const APPLICATION_ATTACHMENT_LIMIT = 8;
+export const NOTE_ATTACHMENT_LIMIT = 12;
 
 /** Reject unsupported files before any object URLs or uploads are allocated. */
 export function validateScreenshots(files: File[]) {
@@ -25,4 +27,15 @@ export function validateScreenshots(files: File[]) {
       (rejected.length > 2 ? ` ${rejected.length - 2} more files were skipped.` : "")
     : "";
   return { accepted, error };
+}
+
+/** Reserve only available slots before callers allocate previews. */
+export function selectScreenshots(files: File[], currentCount: number, limit: number) {
+  const result = validateScreenshots(files);
+  const accepted = result.accepted.slice(0, Math.max(0, limit - currentCount));
+  const skipped = result.accepted.length - accepted.length;
+  const limitError = skipped
+    ? `Skipped ${skipped} extra ${skipped === 1 ? "image" : "images"}. The limit is ${limit} attachments; remove an image to add another.`
+    : "";
+  return { accepted, error: [result.error, limitError].filter(Boolean).join(" ") };
 }

@@ -19,7 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isUrl, normalizeUrl, previewFor, uid, type Note } from "../lib/notes";
 import { originFrom, useStore } from "../lib/store";
 import useSubmissionGuard from "../lib/useSubmissionGuard";
-import { validateScreenshots } from "../lib/screenshots";
+import { NOTE_ATTACHMENT_LIMIT, selectScreenshots } from "../lib/screenshots";
 import { LinkPreview } from "../components/NoteForm";
 import { DeadlinePill, NotePlatformBadge, NoteStatusPill } from "../components/NoteBits";
 import {
@@ -329,12 +329,12 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
             if (!files.length) return;
             e.preventDefault();
             if (saving || submission.isLocked()) return;
-            const { accepted, error } = validateScreenshots(files);
+            const { accepted, error } = selectScreenshots(files, 0, NOTE_ATTACHMENT_LIMIT);
             if (error) toast(error, "danger");
             if (!accepted.length) return;
             await submission.run(async () => {
               try {
-                const previews = accepted.slice(0, 12).map((file) => URL.createObjectURL(file));
+                const previews = accepted.map((file) => URL.createObjectURL(file));
                 let id: string | null;
                 try {
                   id = await addNote({

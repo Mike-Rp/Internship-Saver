@@ -27,8 +27,14 @@ import {
 import { isUrl, normalizeUrl } from "../lib/notes";
 import useImagePreviews from "../lib/useImagePreviews";
 import useSubmissionGuard from "../lib/useSubmissionGuard";
-import { SCREENSHOT_ACCEPT, SCREENSHOT_HINT, validateScreenshots } from "../lib/screenshots";
+import {
+  APPLICATION_ATTACHMENT_LIMIT,
+  SCREENSHOT_ACCEPT,
+  SCREENSHOT_HINT,
+  selectScreenshots,
+} from "../lib/screenshots";
 import DatePicker from "./DatePicker";
+import AttachmentCount from "./AttachmentCount";
 import { useIsMobile, useStore } from "../lib/store";
 import { LinkPreview } from "./NoteForm";
 import {
@@ -121,6 +127,7 @@ export default function ApplicationForm() {
   const [saved, setSaved] = useState(false);
   const snapshot = useRef("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const imageList = useRef<string[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const shake = useAnimationControls();
 
@@ -128,6 +135,7 @@ export default function ApplicationForm() {
     if (!form.open) return;
     const init = editing ? { ...blank(), ...editing } : { ...blank(), ...form.prefill };
     setD(init);
+    imageList.current = init.images;
     snapshot.current = JSON.stringify(editing ? init : blank());
     const start = editing ? LAST : form.noteId ? 1 : 0;
     setStep(start);
@@ -142,6 +150,7 @@ export default function ApplicationForm() {
   }, [form.open, form.id]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
+    if (k === "images") imageList.current = v as string[];
     setD((x) => ({ ...x, [k]: v }));
     if (errors[k as string]) setErrors(({ [k as string]: _, ...rest }) => rest);
   };
@@ -229,11 +238,17 @@ export default function ApplicationForm() {
 
   /* images */
   const addImages = (files: File[]) => {
-    const { accepted, error } = validateScreenshots(files);
+    const { accepted, error } = selectScreenshots(
+      files,
+      imageList.current.length,
+      APPLICATION_ATTACHMENT_LIMIT,
+    );
     setImageError(error);
     const imgs = accepted.map(imagePreview);
     if (!imgs.length) return;
-    setD((x) => ({ ...x, images: [...x.images, ...imgs].slice(0, 8) }));
+    const images = [...imageList.current, ...imgs];
+    imageList.current = images;
+    setD((x) => ({ ...x, images }));
     setLoading((l) => [...l, ...imgs]);
     imgs.forEach((src, i) =>
       setTimeout(() => setLoading((l) => l.filter((x) => x !== src)), 650 + i * 180),
@@ -870,6 +885,7 @@ function StepDetails({
         />
       </Field>
       <Field label="Images" optional hint={SCREENSHOT_HINT} error={imageError}>
+        <AttachmentCount count={d.images.length} limit={APPLICATION_ATTACHMENT_LIMIT} />
         <button
           type="button"
           onClick={onPick}
