@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Track internship applications, follow-ups, and notes in one workspace."
+    />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta property="og:title" content="Internship Saver" />
+    <meta
+      property="og:description"
+      content="Track internship applications, follow-ups, and notes in one workspace."
+    />
+    <link rel="icon" href="/favicon.png" />
+    <meta name="theme-color" content="#F4F2EE" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B0B0C" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Apply the theme before first paint to avoid a flash.
+      (function () {
+        try {
+          var p = localStorage.getItem("is-theme") || "system";
+          var d =
+            p === "dark" || (p === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+          if (d) document.documentElement.classList.add("dark");
+        } catch (e) {}
+      })();
+    </script>
+    <title>Internship Saver</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

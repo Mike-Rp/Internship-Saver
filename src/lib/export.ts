@@ -1,0 +1,55 @@
+import type { Application } from "./data";
+
+// Quoting protects separators; a leading apostrophe prevents spreadsheet formulas.
+export function csvCell(value: string | number | undefined) {
+  let text = String(value ?? "");
+  if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+export function applicationsCsv(apps: Application[]) {
+  const columns = [
+    "Company",
+    "Role",
+    "Status",
+    "Setup",
+    "Location",
+    "Platform",
+    "Date applied",
+    "Contact email",
+    "Link",
+    "Progress",
+    "Follow-up",
+    "Notes",
+    "Rejection reason",
+  ];
+  const rows = apps.map((app) => [
+    app.company,
+    app.role,
+    app.status,
+    app.setup,
+    app.location,
+    app.platform,
+    app.dateApplied,
+    app.contactEmail,
+    app.link,
+    app.progress,
+    app.followUp,
+    app.notes,
+    app.rejectionReason,
+  ]);
+  return "\uFEFF" + [columns, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+}
+
+export function downloadApplications(apps: Application[]) {
+  const url = URL.createObjectURL(
+    new Blob([applicationsCsv(apps)], { type: "text/csv;charset=utf-8" }),
+  );
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "internships.csv";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
