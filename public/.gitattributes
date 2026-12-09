@@ -1,2 +1,4 @@
-# AgentPlat packages this default favicon directly from source without LFS hydration.
+# Small site icons must be available directly to deployment builds.
 favicon.png -filter -diff -merge -text
+favicon.ico -filter -diff -merge -text
+apple-touch-icon.png -filter -diff -merge -text
