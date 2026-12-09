@@ -1,40 +1,69 @@
-import { AnimatePresence, motion } from 'motion/react'
-import { Copy, CornerDownLeft, Ellipsis, ImageIcon, LayoutGrid, Link, List, Pencil, Pin, Plus, Search, StickyNote, Trash, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { isUrl, normalizeUrl, previewFor, uid, type Note } from '../lib/notes'
-import { originFrom, useStore } from '../lib/store'
-import { LinkPreview } from '../components/NoteForm'
-import { DeadlinePill, NotePlatformBadge, NoteStatusPill } from '../components/NoteBits'
-import { Button, ConfirmDialog, cx, Favicon, IconButton, NotesIllustration, Segmented, spring } from '../components/ui'
+import { AnimatePresence, motion } from "motion/react";
+import {
+  Copy,
+  CornerDownLeft,
+  Ellipsis,
+  ImageIcon,
+  LayoutGrid,
+  Link,
+  List,
+  Pencil,
+  Pin,
+  Plus,
+  Search,
+  StickyNote,
+  Trash,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { isUrl, normalizeUrl, previewFor, uid, type Note } from "../lib/notes";
+import { originFrom, useStore } from "../lib/store";
+import { LinkPreview } from "../components/NoteForm";
+import { DeadlinePill, NotePlatformBadge, NoteStatusPill } from "../components/NoteBits";
+import {
+  Button,
+  ConfirmDialog,
+  cx,
+  Favicon,
+  IconButton,
+  NotesIllustration,
+  Segmented,
+  spring,
+} from "../components/ui";
 
-type Filter = 'all' | 'toapply' | 'applied' | 'pinned'
+type Filter = "all" | "toapply" | "applied" | "pinned";
 const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'toapply', label: 'To apply' },
-  { value: 'applied', label: 'Applied' },
-  { value: 'pinned', label: 'Pinned' },
-]
+  { value: "all", label: "All" },
+  { value: "toapply", label: "To apply" },
+  { value: "applied", label: "Applied" },
+  { value: "pinned", label: "Pinned" },
+];
 
 function sortNotes(list: Note[]) {
-  return [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt)
+  return [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt - a.createdAt);
 }
 
 export default function Notes() {
-  const { notes, openNoteForm, deleteNote, toast } = useStore()
-  const [q, setQ] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
-  const [view, setView] = useState<'grid' | 'list'>('grid')
-  const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [fresh, setFresh] = useState<string | null>(null)
+  const { notes, openNoteForm, deleteNote, toast } = useStore();
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<string | null>(null);
 
   const searched = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    if (!s) return notes
-    return notes.filter((n) => [n.title, n.body, n.company, n.position, ...n.links.map((l) => `${l.url} ${l.label ?? ''}`)].join(' ').toLowerCase().includes(s))
-  }, [notes, q])
-  const match = (n: Note, f: Filter) => f === 'all' || (f === 'pinned' ? n.pinned : n.status === f)
-  const shown = sortNotes(searched.filter((n) => match(n, filter)))
-  const toDelete = notes.find((n) => n.id === confirmId)
+    const s = q.trim().toLowerCase();
+    if (!s) return notes;
+    return notes.filter((n) =>
+      [n.title, n.body, n.company, n.position, ...n.links.map((l) => `${l.url} ${l.label ?? ""}`)]
+        .join(" ")
+        .toLowerCase()
+        .includes(s),
+    );
+  }, [notes, q]);
+  const match = (n: Note, f: Filter) => f === "all" || (f === "pinned" ? n.pinned : n.status === f);
+  const shown = sortNotes(searched.filter((n) => match(n, filter)));
+  const toDelete = notes.find((n) => n.id === confirmId);
 
   return (
     <div>
@@ -43,12 +72,20 @@ export default function Notes() {
           <h1 className="text-[32px] font-semibold md:text-[40px]">Notes</h1>
           <p className="mt-1 text-sm text-muted">Save places to apply, links, and screenshots.</p>
         </div>
-        <Button onClick={(e) => openNoteForm(null, originFrom(e.currentTarget))} className="hidden sm:inline-flex">
+        <Button
+          onClick={(e) => openNoteForm(null, originFrom(e.currentTarget))}
+          className="hidden sm:inline-flex"
+        >
           <Plus className="size-4" strokeWidth={2.25} /> New note
         </Button>
       </div>
 
-      <QuickCapture onCreated={(id) => (setFresh(id), setFilter((f) => (f === 'applied' || f === 'pinned' ? 'all' : f)))} />
+      <QuickCapture
+        onCreated={(id) => (
+          setFresh(id),
+          setFilter((f) => (f === "applied" || f === "pinned" ? "all" : f))
+        )}
+      />
 
       <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex-1">
@@ -61,7 +98,11 @@ export default function Notes() {
             className="h-11 w-full rounded-[12px] border border-line bg-card pr-11 pl-10 text-[15px] outline-none transition-[border-color,box-shadow] placeholder:text-muted/70 hover:border-fg/20 focus:border-accent focus:shadow-[0_0_0_4px_var(--accent-soft)]"
           />
           {q && (
-            <button onClick={() => setQ('')} aria-label="Clear search" className="press absolute top-0 right-0 flex size-11 items-center justify-center text-muted hover:text-fg">
+            <button
+              onClick={() => setQ("")}
+              aria-label="Clear search"
+              className="press absolute top-0 right-0 flex size-11 items-center justify-center text-muted hover:text-fg"
+            >
               <span className="flex size-5 items-center justify-center rounded-full bg-fg/10">
                 <X className="size-3" />
               </span>
@@ -73,36 +114,68 @@ export default function Notes() {
           onChange={setView}
           className="md:w-[200px]"
           options={[
-            { value: 'grid', label: 'Grid', icon: <LayoutGrid className="size-4" /> },
-            { value: 'list', label: 'List', icon: <List className="size-4" /> },
+            { value: "grid", label: "Grid", icon: <LayoutGrid className="size-4" /> },
+            { value: "list", label: "List", icon: <List className="size-4" /> },
           ]}
         />
       </div>
 
       <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
         {FILTERS.map((f) => {
-          const active = filter === f.value
+          const active = filter === f.value;
           return (
-            <button key={f.value} onClick={() => setFilter(f.value)} aria-pressed={active} className={cx('press relative flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium', active ? 'border-transparent text-bg' : 'border-line bg-card text-muted hover:text-fg')}>
-              {active && <motion.span layoutId="note-chip" transition={spring} className="absolute inset-0 rounded-full bg-fg" />}
-              {f.value === 'pinned' && <Pin className="relative size-3.5" />}
+            <button
+              key={f.value}
+              onClick={() => setFilter(f.value)}
+              aria-pressed={active}
+              className={cx(
+                "press relative flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium",
+                active
+                  ? "border-transparent text-bg"
+                  : "border-line bg-card text-muted hover:text-fg",
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="note-chip"
+                  transition={spring}
+                  className="absolute inset-0 rounded-full bg-fg"
+                />
+              )}
+              {f.value === "pinned" && <Pin className="relative size-3.5" />}
               <span className="relative">{f.label}</span>
-              <span className={cx('relative text-xs tabular-nums', active ? 'text-bg/70' : 'text-muted/80')}>{searched.filter((n) => match(n, f.value)).length}</span>
+              <span
+                className={cx(
+                  "relative text-xs tabular-nums",
+                  active ? "text-bg/70" : "text-muted/80",
+                )}
+              >
+                {searched.filter((n) => match(n, f.value)).length}
+              </span>
             </button>
-          )
+          );
         })}
       </div>
 
       {shown.length === 0 ? (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring} className="card mt-5 flex flex-col items-center px-6 py-14 text-center">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={spring}
+          className="card mt-5 flex flex-col items-center px-6 py-14 text-center"
+        >
           <NotesIllustration />
-          <h3 className="mt-6 text-xl font-semibold">{q || filter !== 'all' ? 'Nothing matches yet' : 'No notes yet.'}</h3>
+          <h3 className="mt-6 text-xl font-semibold">
+            {q || filter !== "all" ? "Nothing matches yet" : "No notes yet."}
+          </h3>
           <p className="mt-2 max-w-[340px] text-[15px] text-muted">
-            {q || filter !== 'all' ? 'Try another search or clear the filters.' : 'Paste a link or screenshot to get started.'}
+            {q || filter !== "all"
+              ? "Try another search or clear the filters."
+              : "Paste a link or screenshot to get started."}
           </p>
           <div className="mt-6 flex gap-2">
-            {(q || filter !== 'all') && (
-              <Button variant="secondary" onClick={() => (setQ(''), setFilter('all'))}>
+            {(q || filter !== "all") && (
+              <Button variant="secondary" onClick={() => (setQ(""), setFilter("all"))}>
                 Clear filters
               </Button>
             )}
@@ -111,11 +184,17 @@ export default function Notes() {
             </Button>
           </div>
         </motion.div>
-      ) : view === 'grid' ? (
+      ) : view === "grid" ? (
         <div className="mt-5 columns-1 gap-4 sm:columns-2 xl:columns-3">
           <AnimatePresence initial={false}>
             {shown.map((n, i) => (
-              <NoteCard key={n.id} note={n} index={i} fresh={fresh === n.id} onDelete={() => setConfirmId(n.id)} />
+              <NoteCard
+                key={n.id}
+                note={n}
+                index={i}
+                fresh={fresh === n.id}
+                onDelete={() => setConfirmId(n.id)}
+              />
             ))}
           </AnimatePresence>
         </div>
@@ -133,7 +212,7 @@ export default function Notes() {
       <motion.button
         initial={{ scale: 0, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', bounce: 0.3, duration: 0.5, delay: 0.2 }}
+        transition={{ type: "spring", bounce: 0.3, duration: 0.5, delay: 0.2 }}
         onClick={(e) => openNoteForm(null, originFrom(e.currentTarget))}
         aria-label="New note"
         className="press fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-30 flex h-14 items-center gap-2 rounded-full bg-fg pr-5 pl-4 font-semibold text-bg shadow-float sm:hidden"
@@ -144,62 +223,109 @@ export default function Notes() {
       <ConfirmDialog
         open={!!toDelete}
         title="Delete this note?"
-        body={`"${toDelete?.title ?? ''}" and its links and screenshots will be removed. This can't be undone.`}
+        body={`"${toDelete?.title ?? ""}" and its links and screenshots will be removed. This can't be undone.`}
         confirmLabel="Delete"
         onCancel={() => setConfirmId(null)}
-        onConfirm={() => {
-          if (toDelete) deleteNote(toDelete.id)
-          setConfirmId(null)
-          toast('Note deleted', 'danger')
+        onConfirm={async () => {
+          if (!toDelete || !(await deleteNote(toDelete.id))) return;
+          setConfirmId(null);
+          toast("Note deleted", "danger");
         }}
       />
     </div>
-  )
+  );
 }
 
 function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
-  const { addNote, toast } = useStore()
-  const [text, setText] = useState('')
-  const [focused, setFocused] = useState(false)
-  const looksLikeUrl = isUrl(text)
+  const { addNote, toast, saving } = useStore();
+  const [text, setText] = useState("");
+  const [focused, setFocused] = useState(false);
+  const looksLikeUrl = isUrl(text);
 
-  const create = () => {
-    const t = text.trim()
-    if (!t) return
-    let id: string
+  const create = async () => {
+    if (saving) return;
+    const t = text.trim();
+    if (!t) return;
+    let id: string | null;
     if (isUrl(t)) {
-      const p = previewFor(t)
-      id = addNote({ title: p.title, platform: p.platform, body: '', links: [{ id: uid(), url: normalizeUrl(t) }], images: [], reminder: false, status: 'toapply', pinned: false })
-      toast('Link saved')
+      const p = previewFor(t);
+      id = await addNote({
+        title: p.title,
+        platform: p.platform,
+        body: "",
+        links: [{ id: uid(), url: normalizeUrl(t) }],
+        images: [],
+        reminder: false,
+        status: "toapply",
+        pinned: false,
+      });
+      if (!id) return;
+      toast("Link saved");
     } else {
-      const [first, ...rest] = t.split(/\n/)
-      const title = first.length > 64 ? first.slice(0, 61).trimEnd() + '…' : first
-      id = addNote({ title, platform: 'other', body: first.length > 64 || rest.length ? t : '', links: [], images: [], reminder: false, status: 'toapply', pinned: false })
-      toast('Note saved')
+      const [first, ...rest] = t.split(/\n/);
+      const title = first.length > 64 ? first.slice(0, 61).trimEnd() + "…" : first;
+      id = await addNote({
+        title,
+        platform: "other",
+        body: first.length > 64 || rest.length ? t : "",
+        links: [],
+        images: [],
+        reminder: false,
+        status: "toapply",
+        pinned: false,
+      });
+      if (!id) return;
+      toast("Note saved");
     }
-    setText('')
-    onCreated(id)
-  }
+    setText("");
+    onCreated(id);
+  };
 
   return (
-    <div className={cx('card mt-6 p-2 transition-shadow duration-200', focused && 'shadow-[0_0_0_4px_var(--accent-soft),var(--shadow)]')}>
+    <div
+      className={cx(
+        "card mt-6 p-2 transition-shadow duration-200",
+        focused && "shadow-[0_0_0_4px_var(--accent-soft),var(--shadow)]",
+      )}
+    >
       <div className="flex items-center gap-2">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-accent-soft text-accent">
-          {looksLikeUrl ? <Link className="size-[18px]" /> : <StickyNote className="size-[18px]" strokeWidth={1.75} />}
+          {looksLikeUrl ? (
+            <Link className="size-[18px]" />
+          ) : (
+            <StickyNote className="size-[18px]" strokeWidth={1.75} />
+          )}
         </span>
         <input
           value={text}
+          disabled={saving}
           onChange={(e) => setText(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), create())}
-          onPaste={(e) => {
-            const file = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'))
-            if (!file) return
-            e.preventDefault()
-            const id = addNote({ title: 'Screenshot', platform: 'other', body: '', links: [], images: [URL.createObjectURL(file)], reminder: false, status: 'toapply', pinned: false })
-            toast('Screenshot saved')
-            onCreated(id)
+          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), create())}
+          onPaste={async (e) => {
+            const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+            if (!file) return;
+            e.preventDefault();
+            const preview = URL.createObjectURL(file);
+            let id: string | null;
+            try {
+              id = await addNote({
+                title: "Screenshot",
+                platform: "other",
+                body: "",
+                links: [],
+                images: [preview],
+                reminder: false,
+                status: "toapply",
+                pinned: false,
+              });
+            } finally {
+              URL.revokeObjectURL(preview);
+            }
+            if (!id) return;
+            toast("Screenshot saved");
+            onCreated(id);
           }}
           placeholder="Paste a link or type a note…"
           aria-label="Quick capture"
@@ -208,7 +334,15 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
         />
         <AnimatePresence>
           {text.trim() && (
-            <motion.button initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring} onClick={create} className="press flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] bg-accent px-3.5 text-sm font-semibold text-white hover:bg-accent-hover">
+            <motion.button
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              transition={spring}
+              onClick={create}
+              disabled={saving}
+              className="press flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] bg-accent px-3.5 text-sm font-semibold text-white hover:bg-accent-hover"
+            >
               <span className="hidden sm:inline">Save</span> <CornerDownLeft className="size-4" />
             </motion.button>
           )}
@@ -216,34 +350,54 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
       </div>
       <AnimatePresence initial={false}>
         {looksLikeUrl && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={spring} className="overflow-hidden">
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={spring}
+            className="overflow-hidden"
+          >
             <LinkPreview url={text} className="mt-2" />
           </motion.div>
         )}
       </AnimatePresence>
     </div>
-  )
+  );
 }
 
-function NoteMenu({ note, onDelete, className }: { note: Note; onDelete: () => void; className?: string }) {
-  const { openNoteForm, togglePin, duplicateNote, toast } = useStore()
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
+function NoteMenu({
+  note,
+  onDelete,
+  className,
+}: {
+  note: Note;
+  onDelete: () => void;
+  className?: string;
+}) {
+  const { openNoteForm, togglePin, duplicateNote, toast } = useStore();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!open) return
-    const off = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('pointerdown', off)
-    document.addEventListener('keydown', esc)
+    if (!open) return;
+    const off = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", off);
+    document.addEventListener("keydown", esc);
     return () => {
-      document.removeEventListener('pointerdown', off)
-      document.removeEventListener('keydown', esc)
-    }
-  }, [open])
-  const item = 'press flex h-11 w-full items-center gap-2.5 rounded-[10px] px-3 text-left text-sm font-medium hover:bg-fg/5'
+      document.removeEventListener("pointerdown", off);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const item =
+    "press flex h-11 w-full items-center gap-2.5 rounded-[10px] px-3 text-left text-sm font-medium hover:bg-fg/5";
   return (
-    <div ref={ref} className={cx('relative', className)} onClick={(e) => e.stopPropagation()}>
-      <IconButton label="More actions" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cx('size-10 text-muted hover:text-fg', open && 'bg-fg/5 text-fg')}>
+    <div ref={ref} className={cx("relative", className)} onClick={(e) => e.stopPropagation()}>
+      <IconButton
+        label="More actions"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={cx("size-10 text-muted hover:text-fg", open && "bg-fg/5 text-fg")}
+      >
         <Ellipsis className="size-[18px]" />
       </IconButton>
       <AnimatePresence>
@@ -253,48 +407,86 @@ function NoteMenu({ note, onDelete, className }: { note: Note; onDelete: () => v
             initial={{ opacity: 0, scale: 0.85, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.85, y: -4 }}
-            transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
-            style={{ transformOrigin: 'top right' }}
+            transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+            style={{ transformOrigin: "top right" }}
             className="absolute top-11 right-0 z-30 w-48 rounded-[16px] border border-line bg-card p-1.5 shadow-float"
           >
-            <button role="menuitem" className={item} onClick={(e) => (setOpen(false), openNoteForm(note.id, originFrom(e.currentTarget)))}>
+            <button
+              role="menuitem"
+              className={item}
+              onClick={(e) => (setOpen(false), openNoteForm(note.id, originFrom(e.currentTarget)))}
+            >
               <Pencil className="size-4 text-muted" /> Edit
             </button>
-            <button role="menuitem" className={item} onClick={() => (setOpen(false), togglePin(note.id), toast(note.pinned ? 'Unpinned' : 'Pinned to top', 'neutral'))}>
-              <Pin className="size-4 text-muted" /> {note.pinned ? 'Unpin' : 'Pin'}
+            <button
+              role="menuitem"
+              className={item}
+              onClick={async () => {
+                setOpen(false);
+                if (await togglePin(note.id))
+                  toast(note.pinned ? "Unpinned" : "Pinned to top", "neutral");
+              }}
+            >
+              <Pin className="size-4 text-muted" /> {note.pinned ? "Unpin" : "Pin"}
             </button>
-            <button role="menuitem" className={item} onClick={() => (setOpen(false), duplicateNote(note.id), toast('Note duplicated', 'neutral'))}>
+            <button
+              role="menuitem"
+              className={item}
+              onClick={async () => {
+                setOpen(false);
+                if (await duplicateNote(note.id)) toast("Note duplicated", "neutral");
+              }}
+            >
               <Copy className="size-4 text-muted" /> Duplicate
             </button>
             <div className="my-1 h-px bg-line" />
-            <button role="menuitem" className={cx(item, 'text-red-600 hover:bg-red-500/10 dark:text-red-400')} onClick={() => (setOpen(false), onDelete())}>
+            <button
+              role="menuitem"
+              className={cx(item, "text-red-600 hover:bg-red-500/10 dark:text-red-400")}
+              onClick={() => (setOpen(false), onDelete())}
+            >
               <Trash className="size-4" /> Delete
             </button>
           </motion.div>
         )}
       </AnimatePresence>
     </div>
-  )
+  );
 }
 
-function NoteCard({ note, index, fresh, onDelete }: { note: Note; index: number; fresh: boolean; onDelete: () => void }) {
-  const { openNoteDetail, togglePin } = useStore()
-  const thumbs = note.images.slice(0, 3)
-  const extra = note.images.length - 3
-  const linkOnly = !note.body && !note.images.length && note.links.length > 0
+function NoteCard({
+  note,
+  index,
+  fresh,
+  onDelete,
+}: {
+  note: Note;
+  index: number;
+  fresh: boolean;
+  onDelete: () => void;
+}) {
+  const { openNoteDetail, togglePin } = useStore();
+  const thumbs = note.images.slice(0, 3);
+  const extra = note.images.length - 3;
+  const linkOnly = !note.body && !note.images.length && note.links.length > 0;
   return (
     <motion.div
       initial={{ opacity: 0, y: 16, scale: fresh ? 0.94 : 1 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.94 }}
-      transition={{ type: 'spring', bounce: fresh ? 0.2 : 0, duration: 0.55, delay: fresh ? 0 : Math.min(index, 9) * 0.04 }}
+      transition={{
+        type: "spring",
+        bounce: fresh ? 0.2 : 0,
+        duration: 0.55,
+        delay: fresh ? 0 : Math.min(index, 9) * 0.04,
+      }}
       className="relative mb-4 break-inside-avoid has-[[role=menu]]:z-30"
     >
       <article
         onClick={(e) => openNoteDetail(note.id, originFrom(e.currentTarget))}
         className={cx(
-          'group relative cursor-pointer rounded-[24px] has-[[role=menu]]:z-30 border bg-card p-4 shadow-card transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-spring)] hover:-translate-y-1 hover:shadow-float active:scale-[0.985] active:duration-75 md:p-5',
-          fresh ? 'border-accent' : note.pinned ? 'border-accent/30' : 'border-line',
+          "group relative cursor-pointer rounded-[24px] has-[[role=menu]]:z-30 border bg-card p-4 shadow-card transition-[transform,box-shadow,border-color] duration-300 ease-[var(--ease-spring)] hover:-translate-y-1 hover:shadow-float active:scale-[0.985] active:duration-75 md:p-5",
+          fresh ? "border-accent" : note.pinned ? "border-accent/30" : "border-line",
         )}
       >
         <div className="flex items-start gap-2">
@@ -304,33 +496,65 @@ function NoteCard({ note, index, fresh, onDelete }: { note: Note; index: number;
               <NoteStatusPill status={note.status} />
             </div>
             <h3 className="mt-3 text-[17px] leading-snug font-semibold tracking-[-0.015em]">
-              <button onClick={(e) => (e.stopPropagation(), openNoteDetail(note.id, originFrom(e.currentTarget)))} className="text-left focus-visible:underline">
+              <button
+                onClick={(e) => (
+                  e.stopPropagation(),
+                  openNoteDetail(note.id, originFrom(e.currentTarget))
+                )}
+                className="text-left focus-visible:underline"
+              >
                 {note.title}
               </button>
             </h3>
           </div>
           <div className="-mt-1 -mr-1 flex items-center">
             <IconButton
-              label={note.pinned ? 'Unpin note' : 'Pin note'}
+              label={note.pinned ? "Unpin note" : "Pin note"}
               onClick={(e) => (e.stopPropagation(), togglePin(note.id))}
-              className={cx('size-10', note.pinned ? 'text-accent' : 'text-muted opacity-100 hover:text-fg md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100')}
+              className={cx(
+                "size-10",
+                note.pinned
+                  ? "text-accent"
+                  : "text-muted opacity-100 hover:text-fg md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100",
+              )}
             >
-              <Pin className={cx('size-4', note.pinned && 'fill-current')} />
+              <Pin className={cx("size-4", note.pinned && "fill-current")} />
             </IconButton>
             <NoteMenu note={note} onDelete={onDelete} />
           </div>
         </div>
 
-        {note.body && <p className="mt-2 line-clamp-3 text-[14px] leading-relaxed text-muted">{note.body}</p>}
+        {note.body && (
+          <p className="mt-2 line-clamp-3 text-[14px] leading-relaxed text-muted">{note.body}</p>
+        )}
 
         {linkOnly && <LinkPreview url={note.links[0].url} className="mt-3" />}
 
         {thumbs.length > 0 && (
-          <div className={cx('mt-3 grid gap-1.5', thumbs.length === 1 ? 'grid-cols-1' : thumbs.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+          <div
+            className={cx(
+              "mt-3 grid gap-1.5",
+              thumbs.length === 1
+                ? "grid-cols-1"
+                : thumbs.length === 2
+                  ? "grid-cols-2"
+                  : "grid-cols-3",
+            )}
+          >
             {thumbs.map((src, i) => (
-              <div key={src + i} className={cx('relative overflow-hidden rounded-[12px] border border-line bg-subtle', thumbs.length === 1 ? 'aspect-[16/9]' : 'aspect-[4/3]')}>
+              <div
+                key={src + i}
+                className={cx(
+                  "relative overflow-hidden rounded-[12px] border border-line bg-subtle",
+                  thumbs.length === 1 ? "aspect-[16/9]" : "aspect-[4/3]",
+                )}
+              >
                 <img src={src} alt="" className="size-full object-cover" />
-                {i === 2 && extra > 0 && <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-sm font-semibold text-white backdrop-blur-[2px]">+{extra} more</div>}
+                {i === 2 && extra > 0 && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/55 text-sm font-semibold text-white backdrop-blur-[2px]">
+                    +{extra} more
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -339,7 +563,7 @@ function NoteCard({ note, index, fresh, onDelete }: { note: Note; index: number;
         {(note.links.length > (linkOnly ? 1 : 0) || note.deadline) && (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             {note.links.slice(linkOnly ? 1 : 0, 3).map((l) => {
-              const p = previewFor(l.url)
+              const p = previewFor(l.url);
               return (
                 <a
                   key={l.id}
@@ -352,31 +576,49 @@ function NoteCard({ note, index, fresh, onDelete }: { note: Note; index: number;
                   <Favicon url={l.url} size={20} className="rounded-full" />
                   <span className="truncate">{p.domain}</span>
                 </a>
-              )
+              );
             })}
-            {note.links.length > 3 && <span className="text-xs text-muted">+{note.links.length - 3}</span>}
-            <DeadlinePill iso={note.deadline} done={note.status === 'applied'} className="ml-auto" />
+            {note.links.length > 3 && (
+              <span className="text-xs text-muted">+{note.links.length - 3}</span>
+            )}
+            <DeadlinePill
+              iso={note.deadline}
+              done={note.status === "applied"}
+              className="ml-auto"
+            />
           </div>
         )}
       </article>
     </motion.div>
-  )
+  );
 }
 
 function NoteRow({ note, index, onDelete }: { note: Note; index: number; onDelete: () => void }) {
-  const { openNoteDetail } = useStore()
+  const { openNoteDetail } = useStore();
   return (
     <motion.li
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
-      transition={{ type: 'spring', bounce: 0, duration: 0.45, delay: Math.min(index, 10) * 0.03 }}
+      transition={{ type: "spring", bounce: 0, duration: 0.45, delay: Math.min(index, 10) * 0.03 }}
       className="relative flex items-center gap-1 rounded-[16px] hover:bg-fg/[0.035] has-[[role=menu]]:z-30"
     >
-      <button onClick={(e) => openNoteDetail(note.id, originFrom(e.currentTarget))} className="press flex min-w-0 flex-1 items-center gap-3 p-3 text-left">
-        <span className={cx('flex size-10 shrink-0 items-center justify-center rounded-[12px]', note.pinned ? 'bg-accent-soft text-accent' : 'bg-subtle text-muted')}>
-          {note.pinned ? <Pin className="size-4 fill-current" /> : <StickyNote className="size-4" strokeWidth={1.75} />}
+      <button
+        onClick={(e) => openNoteDetail(note.id, originFrom(e.currentTarget))}
+        className="press flex min-w-0 flex-1 items-center gap-3 p-3 text-left"
+      >
+        <span
+          className={cx(
+            "flex size-10 shrink-0 items-center justify-center rounded-[12px]",
+            note.pinned ? "bg-accent-soft text-accent" : "bg-subtle text-muted",
+          )}
+        >
+          {note.pinned ? (
+            <Pin className="size-4 fill-current" />
+          ) : (
+            <StickyNote className="size-4" strokeWidth={1.75} />
+          )}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold tracking-[-0.01em]">{note.title}</p>
@@ -395,12 +637,12 @@ function NoteRow({ note, index, onDelete }: { note: Note; index: number; onDelet
           </div>
         </div>
         <div className="hidden items-center gap-1.5 sm:flex">
-          <DeadlinePill iso={note.deadline} done={note.status === 'applied'} />
+          <DeadlinePill iso={note.deadline} done={note.status === "applied"} />
           <NoteStatusPill status={note.status} />
         </div>
         <NoteStatusPill status={note.status} className="sm:hidden" />
       </button>
       <NoteMenu note={note} onDelete={onDelete} className="mr-1" />
     </motion.li>
-  )
+  );
 }

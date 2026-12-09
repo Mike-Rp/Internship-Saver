@@ -40,4 +40,4 @@ Keep the search in one place. Spend more time preparing for the opportunity ahea
 
 ---
 
-_Currently an interactive demo with sample opportunities. Changes reset when you refresh, so use it to explore the experience rather than keep your only copy of important application details._
+_Your workspace is linked to your account, so your applications, notes, and screenshots are there when you return. Access is by invitation._

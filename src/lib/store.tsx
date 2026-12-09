@@ -8,8 +8,21 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { DEFAULT_PROGRESS, SEED, todayIso, type Application, type Status } from "./data";
-import { SEED_NOTES, uid, type Note } from "./notes";
+import { DEFAULT_PROGRESS, todayIso, type Application, type Status } from "./data";
+import { uid, type Note } from "./notes";
+import type { Session } from "@supabase/supabase-js";
+import { database, supabase } from "./supabase";
+import {
+  clearImageCache,
+  createApplicationFromNote,
+  deleteRecord,
+  errorMessage,
+  loadWorkspace,
+  refreshImageLinks,
+  saveProfile,
+  saveRecord,
+  type Workspace,
+} from "./workspace";
 
 export type Route =
   | "landing"
@@ -43,16 +56,21 @@ interface Store {
   route: Route;
   navigate: (r: Route) => void;
   user: { name: string; email: string } | null;
-  login: (email: string, name?: string) => void;
-  logout: () => void;
-  updateUser: (u: { name: string; email: string }) => void;
+  loading: boolean;
+  loadError: string | null;
+  retryLoad: () => void;
+  saving: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, name: string, code: string) => Promise<boolean>;
+  logout: () => Promise<void>;
+  updateUser: (u: { name: string; email: string }) => Promise<boolean>;
   apps: Application[];
-  addApp: (a: Omit<Application, "id">) => void;
-  updateApp: (id: string, patch: Partial<Application>) => void;
-  deleteApp: (id: string) => void;
-  setStatus: (id: string, status: Status) => void;
+  addApp: (a: Omit<Application, "id">, noteId?: string) => Promise<boolean>;
+  updateApp: (id: string, patch: Partial<Application>) => Promise<boolean>;
+  deleteApp: (id: string) => Promise<boolean>;
+  setStatus: (id: string, status: Status) => Promise<boolean>;
   goal: number;
-  setGoal: (n: number) => void;
+  setGoal: (n: number) => Promise<boolean>;
   themePref: ThemePref;
   setThemePref: (t: ThemePref) => void;
   isDark: boolean;
@@ -76,13 +94,13 @@ interface Store {
   openDetail: (id: string, origin?: Origin) => void;
   closeDetail: () => void;
   dismissed: string[];
-  dismissFollowUp: (id: string) => void;
+  dismissFollowUp: (id: string) => Promise<boolean>;
   notes: Note[];
-  addNote: (n: Omit<Note, "id" | "createdAt">) => string;
-  updateNote: (id: string, patch: Partial<Note>) => void;
-  deleteNote: (id: string) => void;
-  duplicateNote: (id: string) => void;
-  togglePin: (id: string) => void;
+  addNote: (n: Omit<Note, "id" | "createdAt">) => Promise<string | null>;
+  updateNote: (id: string, patch: Partial<Note>) => Promise<boolean>;
+  deleteNote: (id: string) => Promise<boolean>;
+  duplicateNote: (id: string) => Promise<boolean>;
+  togglePin: (id: string) => Promise<boolean>;
   noteForm: { open: boolean; id: string | null; origin?: Origin };
   openNoteForm: (id: string | null, origin?: Origin) => void;
   closeNoteForm: () => void;
@@ -108,15 +126,17 @@ function readTheme(): ThemePref {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<Store["user"]>(() =>
-    // Direct app links open the dummy profile for prototype previews.
-    APP_ROUTES.includes(readHash())
-      ? { name: "Mikha Reyes", email: "mikha@example.com" }
-      : null,
-  );
+  const [session, setSession] = useState<Session | null>(null);
+  const sessionRef = useRef<Session | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const workspaceRef = useRef<Workspace | null>(null);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const [pending, setPending] = useState(0);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const [route, setRoute] = useState<Route>(readHash);
-  const [apps, setApps] = useState<Application[]>(SEED);
-  const [goal, setGoal] = useState(20);
   const [themePref, setThemePrefState] = useState<ThemePref>(readTheme);
   const [systemDark, setSystemDark] = useState(
     () => matchMedia("(prefers-color-scheme: dark)").matches,
@@ -124,8 +144,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [form, setForm] = useState<Store["form"]>({ open: false, id: null });
   const [detail, setDetail] = useState<Store["detail"]>({ open: false, id: null });
-  const [dismissed, setDismissed] = useState<string[]>([]);
-  const [notes, setNotes] = useState<Note[]>(SEED_NOTES);
   const [noteForm, setNoteForm] = useState<Store["noteForm"]>({ open: false, id: null });
   const [noteDetail, setNoteDetail] = useState<Store["noteDetail"]>({ open: false, id: null });
   const toastId = useRef(0);
@@ -159,10 +177,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0 });
   }, []);
 
-  // Guard app routes behind the dummy session.
+  // Resolve the real session before redirecting protected routes.
   useEffect(() => {
-    if (!user && APP_ROUTES.includes(route)) navigate("login");
-  }, [user, route, navigate]);
+    if (!authLoading && !session && APP_ROUTES.includes(route)) navigate("login");
+    if (!authLoading && session && (route === "login" || route === "access")) navigate("dashboard");
+  }, [session, authLoading, route, navigate]);
 
   const toast = useCallback((message: string, tone: Toast["tone"] = "success") => {
     const id = ++toastId.current;
@@ -179,44 +198,332 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setThemePrefState(t);
   }, []);
 
+  const commit = useCallback((next: Workspace) => {
+    if (sessionRef.current?.user.id !== next.ownerId) return;
+    workspaceRef.current = next;
+    setWorkspace(next);
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) {
+      setAuthLoading(false);
+      return;
+    }
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, next) => {
+      const changed = sessionRef.current?.user.id !== next?.user.id;
+      sessionRef.current = next;
+      setSession(next);
+      setAuthLoading(false);
+      if (changed) {
+        workspaceRef.current = null;
+        setWorkspace(null);
+        setLoadError(null);
+        clearImageCache();
+        setForm({ open: false, id: null });
+        setDetail({ open: false, id: null });
+        setNoteForm({ open: false, id: null });
+        setNoteDetail({ open: false, id: null });
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const ownerId = session?.user.id;
+  useEffect(() => {
+    if (!ownerId) return;
+    let cancelled = false;
+    setDataLoading(true);
+    setLoadError(null);
+    loadWorkspace(ownerId)
+      .then((next) => {
+        if (!cancelled) commit(next);
+      })
+      .catch(() => {
+        if (!cancelled)
+          setLoadError("We couldn't load your workspace. Check your connection and try again.");
+      })
+      .finally(() => {
+        if (!cancelled) setDataLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ownerId, reload, commit]);
+
+  // Renew private links without unmounting an open form or overwriting newer edits.
+  useEffect(() => {
+    if (!ownerId) return;
+    const renew = () => {
+      const current = workspaceRef.current;
+      if (pending || !current || current.ownerId !== ownerId) return;
+      refreshImageLinks(current)
+        .then((next) => {
+          if (workspaceRef.current === current) commit(next);
+        })
+        .catch(() => {
+          /* Retry on the next focus or scheduled refresh. */
+        });
+    };
+    const timer = setInterval(renew, 45 * 60 * 1000);
+    window.addEventListener("focus", renew);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", renew);
+    };
+  }, [ownerId, pending, commit]);
+
+  useEffect(() => {
+    if (!pending) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [pending]);
+
+  const perform = useCallback(
+    async <T,>(task: (current: Workspace) => Promise<T>): Promise<T | null> => {
+      const expectedOwner = sessionRef.current?.user.id;
+      if (!expectedOwner || workspaceRef.current?.ownerId !== expectedOwner) {
+        toast("Your workspace is still loading. Please try again.", "danger");
+        return null;
+      }
+      setPending((n) => n + 1);
+      const operation = queue.current.then(async () => {
+        if (
+          sessionRef.current?.user.id !== expectedOwner ||
+          workspaceRef.current?.ownerId !== expectedOwner
+        )
+          return null;
+        try {
+          const result = await task(workspaceRef.current);
+          return sessionRef.current?.user.id === expectedOwner ? result : null;
+        } catch (error) {
+          if (sessionRef.current?.user.id === expectedOwner)
+            toast("Not saved: " + errorMessage(error), "danger");
+          return null;
+        }
+      });
+      queue.current = operation;
+      try {
+        return await operation;
+      } finally {
+        setPending((n) => n - 1);
+      }
+    },
+    [toast],
+  );
+
+  const updateApplication = useCallback(
+    async (id: string, patch: Partial<Application>) => {
+      return (
+        (await perform(async (current) => {
+          const item = current.apps.find((a) => a.id === id);
+          if (!item) throw new Error("This application no longer exists. Refresh your workspace.");
+          const saved = await saveRecord(
+            "applications",
+            { ...item, ...patch, id },
+            current.ownerId,
+          );
+          commit({ ...current, apps: current.apps.map((a) => (a.id === id ? saved : a)) });
+          return true;
+        })) === true
+      );
+    },
+    [perform, commit],
+  );
+
+  const updateNoteRecord = useCallback(
+    async (id: string, patch: Partial<Note>) => {
+      return (
+        (await perform(async (current) => {
+          const item = current.notes.find((n) => n.id === id);
+          if (!item) throw new Error("This note no longer exists. Refresh your workspace.");
+          const saved = await saveRecord("notes", { ...item, ...patch, id }, current.ownerId);
+          commit({ ...current, notes: current.notes.map((n) => (n.id === id ? saved : n)) });
+          return true;
+        })) === true
+      );
+    },
+    [perform, commit],
+  );
+
+  const active = workspace?.ownerId === ownerId ? workspace : null;
+  const user = session
+    ? {
+        name:
+          active?.profile.name ||
+          session.user.user_metadata.name ||
+          session.user.email?.split("@")[0] ||
+          "Student",
+        email: session.user.email ?? "",
+      }
+    : null;
+  const apps = active?.apps ?? [];
+  const notes = active?.notes ?? [];
+  const goal = active?.profile.goal ?? 20;
+  const dismissed = active?.profile.dismissed ?? [];
+
   const value = useMemo<Store>(
     () => ({
       route,
       navigate,
       user,
-      login: (email, name) => {
-        setUser({ name: name?.trim() || "Mikha Reyes", email });
+      apps,
+      notes,
+      goal,
+      dismissed,
+      loading: authLoading || (!!session && (!active || dataLoading)),
+      loadError,
+      retryLoad: () => setReload((n) => n + 1),
+      saving: pending > 0,
+      login: async (email, password) => {
+        const { error } = await database().auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (error) throw error;
         navigate("dashboard");
       },
-      logout: () => {
-        setUser(null);
-        setForm({ open: false, id: null });
-        setDetail({ open: false, id: null });
-        setNoteForm({ open: false, id: null });
-        setNoteDetail({ open: false, id: null });
+      register: async (email, password, name, code) => {
+        const { data, error } = await database().auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: { name: name.trim(), access_code: code.trim().toUpperCase() },
+            emailRedirectTo: window.location.origin,
+          },
+        });
+        if (error) throw error;
+        if (data.session) navigate("dashboard");
+        return !!data.session;
+      },
+      logout: async () => {
+        const { error } = await database().auth.signOut();
+        if (error) {
+          toast("Could not log out. Please try again.", "danger");
+          return;
+        }
         navigate("landing");
       },
-      updateUser: (u) => setUser(u),
-      apps,
-      addApp: (a) => setApps((list) => [{ ...a, id: `n${uid()}` }, ...list]),
-      updateApp: (id, patch) =>
-        setApps((list) => list.map((x) => (x.id === id ? { ...x, ...patch } : x))),
-      deleteApp: (id) => setApps((list) => list.filter((x) => x.id !== id)),
-      setStatus: (id, status) =>
-        setApps((list) =>
-          list.map((x) =>
-            x.id === id
-              ? {
-                  ...x,
-                  status,
-                  progress: DEFAULT_PROGRESS[status],
-                  timeline: { ...x.timeline, [status]: x.timeline[status] ?? todayIso() },
-                }
-              : x,
-          ),
-        ),
-      goal,
-      setGoal,
+      updateUser: async (u) =>
+        (await perform(async (current) => {
+          if (u.email.trim() !== sessionRef.current?.user.email) {
+            const { error } = await database().auth.updateUser({ email: u.email.trim() });
+            if (error) throw error;
+            toast("Check your email to confirm the new address.", "neutral");
+          }
+          const profile = await saveProfile(current.ownerId, { name: u.name.trim() });
+          commit({ ...current, profile });
+          return true;
+        })) === true,
+      addApp: async (app, noteId) =>
+        (await perform(async (current) => {
+          const item = { ...app, id: crypto.randomUUID() };
+          const saved = noteId
+            ? await createApplicationFromNote(item, noteId, current.ownerId)
+            : await saveRecord("applications", item, current.ownerId, true);
+          const notes = noteId
+            ? current.notes.map((note) =>
+                note.id === noteId ? { ...note, status: "applied" as const } : note,
+              )
+            : current.notes;
+          commit({ ...current, apps: [saved, ...current.apps], notes });
+          return true;
+        })) === true,
+      updateApp: updateApplication,
+      deleteApp: async (id) =>
+        (await perform(async (current) => {
+          await deleteRecord("applications", id, current.ownerId);
+          commit({ ...current, apps: current.apps.filter((a) => a.id !== id) });
+          return true;
+        })) === true,
+      setStatus: async (id, status) =>
+        (await perform(async (current) => {
+          const item = current.apps.find((a) => a.id === id);
+          if (!item) throw new Error("This application no longer exists.");
+          const saved = await saveRecord(
+            "applications",
+            {
+              ...item,
+              status,
+              progress: DEFAULT_PROGRESS[status],
+              timeline: { ...item.timeline, [status]: item.timeline[status] ?? todayIso() },
+            },
+            current.ownerId,
+          );
+          commit({ ...current, apps: current.apps.map((a) => (a.id === id ? saved : a)) });
+          return true;
+        })) === true,
+      setGoal: async (n) =>
+        (await perform(async (current) => {
+          const profile = await saveProfile(current.ownerId, {
+            goal: Math.max(5, Math.min(60, n)),
+          });
+          commit({ ...current, profile });
+          return true;
+        })) === true,
+      dismissFollowUp: async (id) =>
+        (await perform(async (current) => {
+          const profile = await saveProfile(current.ownerId, {
+            dismissed: [...new Set([...current.profile.dismissed, id])],
+          });
+          commit({ ...current, profile });
+          return true;
+        })) === true,
+      addNote: async (note) =>
+        perform(async (current) => {
+          const saved = await saveRecord(
+            "notes",
+            { ...note, id: crypto.randomUUID(), createdAt: Date.now() },
+            current.ownerId,
+            true,
+          );
+          commit({ ...current, notes: [saved, ...current.notes] });
+          return saved.id;
+        }),
+      updateNote: updateNoteRecord,
+      deleteNote: async (id) =>
+        (await perform(async (current) => {
+          await deleteRecord("notes", id, current.ownerId);
+          commit({ ...current, notes: current.notes.filter((n) => n.id !== id) });
+          return true;
+        })) === true,
+      duplicateNote: async (id) =>
+        (await perform(async (current) => {
+          const source = current.notes.find((n) => n.id === id);
+          if (!source) throw new Error("This note no longer exists.");
+          const copy = await saveRecord(
+            "notes",
+            {
+              ...source,
+              id: crypto.randomUUID(),
+              title: source.title + " (copy)",
+              pinned: false,
+              createdAt: Date.now(),
+              links: source.links.map((l) => ({ ...l, id: uid() })),
+            },
+            current.ownerId,
+            true,
+          );
+          commit({ ...current, notes: [copy, ...current.notes] });
+          return true;
+        })) === true,
+      togglePin: async (id) =>
+        (await perform(async (current) => {
+          const item = current.notes.find((n) => n.id === id);
+          if (!item) throw new Error("This note no longer exists.");
+          const saved = await saveRecord(
+            "notes",
+            { ...item, pinned: !item.pinned },
+            current.ownerId,
+          );
+          commit({ ...current, notes: current.notes.map((n) => (n.id === id ? saved : n)) });
+          return true;
+        })) === true,
       themePref,
       setThemePref,
       isDark,
@@ -229,33 +536,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       detail,
       openDetail: (id, origin) => setDetail({ open: true, id, origin }),
       closeDetail: () => setDetail((d) => ({ ...d, open: false })),
-      dismissed,
-      dismissFollowUp: (id) => setDismissed((d) => [...d, id]),
-      notes,
-      addNote: (n) => {
-        const id = `nt${uid()}`;
-        setNotes((list) => [{ ...n, id, createdAt: Date.now() }, ...list]);
-        return id;
-      },
-      updateNote: (id, patch) =>
-        setNotes((list) => list.map((x) => (x.id === id ? { ...x, ...patch } : x))),
-      deleteNote: (id) => setNotes((list) => list.filter((x) => x.id !== id)),
-      duplicateNote: (id) =>
-        setNotes((list) => {
-          const src = list.find((x) => x.id === id);
-          if (!src) return list;
-          const copy: Note = {
-            ...src,
-            id: `nt${uid()}`,
-            title: `${src.title} (copy)`,
-            pinned: false,
-            createdAt: Date.now(),
-            links: src.links.map((l) => ({ ...l, id: uid() })),
-          };
-          return [copy, ...list];
-        }),
-      togglePin: (id) =>
-        setNotes((list) => list.map((x) => (x.id === id ? { ...x, pinned: !x.pinned } : x))),
       noteForm,
       openNoteForm: (id, origin) => setNoteForm({ open: true, id, origin }),
       closeNoteForm: () => setNoteForm((f) => ({ ...f, open: false })),
@@ -268,7 +548,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       navigate,
       user,
       apps,
+      notes,
       goal,
+      dismissed,
+      authLoading,
+      session,
+      active,
+      dataLoading,
+      loadError,
+      pending,
+      perform,
+      commit,
+      updateApplication,
+      updateNoteRecord,
       themePref,
       setThemePref,
       isDark,
@@ -276,8 +568,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       toast,
       form,
       detail,
-      dismissed,
-      notes,
       noteForm,
       noteDetail,
     ],

@@ -1,0 +1,210 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Application } from "./data";
+import type { Workspace } from "./workspace";
+import { StoreProvider, useStore } from "./store";
+
+const mocks = vi.hoisted(() => ({
+  listener: null as null | ((event: string, session: unknown) => void),
+  load: vi.fn(),
+  save: vi.fn(),
+  profile: vi.fn(),
+  move: vi.fn(),
+  remove: vi.fn(),
+}));
+vi.mock("./supabase", () => {
+  const client = {
+    auth: {
+      onAuthStateChange: (listener: typeof mocks.listener) => {
+        mocks.listener = listener;
+        listener?.("INITIAL_SESSION", null);
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      },
+      signOut: async () => {
+        mocks.listener?.("SIGNED_OUT", null);
+        return { error: null };
+      },
+    },
+  };
+  return { supabase: client, database: () => client };
+});
+vi.mock("./workspace", () => ({
+  loadWorkspace: mocks.load,
+  saveRecord: mocks.save,
+  saveProfile: mocks.profile,
+  createApplicationFromNote: mocks.move,
+  deleteRecord: mocks.remove,
+  refreshImageLinks: async (value: Workspace) => value,
+  clearImageCache: vi.fn(),
+  errorMessage: (error: Error) => error.message,
+}));
+
+let store: ReturnType<typeof useStore>;
+function Probe() {
+  store = useStore();
+  return null;
+}
+function session(id: string) {
+  return { user: { id, email: `${id}@example.com`, user_metadata: {} } };
+}
+function empty(id: string): Workspace {
+  return { ownerId: id, profile: { id, name: id, goal: 20, dismissed: [] }, apps: [], notes: [] };
+}
+const application: Omit<Application, "id"> = {
+  company: "Test company",
+  role: "Intern",
+  setup: "remote",
+  location: "",
+  platform: "other",
+  dateApplied: "2026-12-09",
+  status: "applied",
+  progress: 30,
+  notes: "",
+  images: [],
+  timeline: {},
+};
+async function signIn(id: string) {
+  act(() => mocks.listener?.("SIGNED_IN", session(id)));
+  await waitFor(() => expect(store.loading).toBe(false));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.location.hash = "#/dashboard";
+  window.scrollTo = vi.fn();
+  window.matchMedia = vi
+    .fn()
+    .mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  mocks.load.mockImplementation(async (id: string) => empty(id));
+  mocks.save.mockImplementation(async (_table: string, item: Application) => item);
+  mocks.profile.mockImplementation(async (id: string, patch: object) => ({
+    ...empty(id).profile,
+    ...patch,
+  }));
+  mocks.move.mockImplementation(async (item: Application) => item);
+  render(
+    <StoreProvider>
+      <Probe />
+    </StoreProvider>,
+  );
+});
+afterEach(cleanup);
+
+describe("saved workspace", () => {
+  it("does not bypass login for direct app links", async () => {
+    await waitFor(() => expect(store.route).toBe("login"));
+    expect(store.user).toBeNull();
+    expect(store.apps).toEqual([]);
+    expect(mocks.load).not.toHaveBeenCalled();
+  });
+
+  it("loads an account's saved records instead of demo seeds", async () => {
+    mocks.load.mockResolvedValue({ ...empty("alice"), apps: [{ ...application, id: "saved" }] });
+    await signIn("alice");
+    expect(store.apps.map((item) => item.id)).toEqual(["saved"]);
+    expect(store.notes).toEqual([]);
+  });
+
+  it("waits for the database before reporting success", async () => {
+    await signIn("alice");
+    let resolve!: (app: Application) => void;
+    mocks.save.mockImplementation(
+      (_table: string, item: Application) =>
+        new Promise<Application>((done) => {
+          resolve = () => done(item);
+        }),
+    );
+    let result!: Promise<boolean>;
+    act(() => {
+      result = store.addApp(application);
+    });
+    await waitFor(() => expect(store.saving).toBe(true));
+    expect(store.apps).toHaveLength(0);
+    await act(async () => {
+      resolve({ ...application, id: "unused" });
+      expect(await result).toBe(true);
+    });
+    expect(store.apps).toHaveLength(1);
+    expect(store.saving).toBe(false);
+  });
+
+  it("preserves state and returns failure when a write fails", async () => {
+    await signIn("alice");
+    mocks.save.mockRejectedValue(new Error("Offline"));
+    await act(async () => {
+      expect(await store.addApp(application)).toBe(false);
+    });
+    expect(store.apps).toEqual([]);
+    expect(store.toasts.some((toast) => toast.message.includes("Not saved: Offline"))).toBe(true);
+  });
+
+  it("serializes rapid edits against the latest saved record", async () => {
+    mocks.load.mockResolvedValue({ ...empty("alice"), apps: [{ ...application, id: "one" }] });
+    await signIn("alice");
+    await act(async () => {
+      await Promise.all([
+        store.updateApp("one", { company: "New company" }),
+        store.setStatus("one", "interview"),
+      ]);
+    });
+    expect(store.apps[0]).toMatchObject({
+      company: "New company",
+      status: "interview",
+      progress: 60,
+    });
+  });
+
+  it("keeps a failed workspace load blocked until retry succeeds", async () => {
+    mocks.load.mockRejectedValueOnce(new Error("Network error"));
+    act(() => mocks.listener?.("SIGNED_IN", session("alice")));
+    await waitFor(() => expect(store.loadError).toBeTruthy());
+    expect(store.apps).toEqual([]);
+    act(() => store.retryLoad());
+    await waitFor(() => expect(store.loading).toBe(false));
+    expect(store.loadError).toBeNull();
+  });
+
+  it("does not expose an old account's late response after account switching", async () => {
+    let resolve!: (workspace: Workspace) => void;
+    mocks.load.mockImplementationOnce(
+      () =>
+        new Promise<Workspace>((done) => {
+          resolve = done;
+        }),
+    );
+    act(() => mocks.listener?.("SIGNED_IN", session("alice")));
+    await waitFor(() => expect(mocks.load).toHaveBeenCalledWith("alice"));
+    await signIn("bob");
+    await act(async () =>
+      resolve({ ...empty("alice"), apps: [{ ...application, id: "private-alice" }] }),
+    );
+    expect(store.user?.email).toBe("bob@example.com");
+    expect(store.apps).toEqual([]);
+  });
+
+  it("clears private data and surfaces on logout, including an in-flight write", async () => {
+    await signIn("alice");
+    act(() => store.openForm(null));
+    let resolve!: (app: Application) => void;
+    mocks.save.mockImplementation(
+      (_table: string, item: Application) =>
+        new Promise<Application>((done) => {
+          resolve = () => done(item);
+        }),
+    );
+    let result!: Promise<boolean>;
+    act(() => {
+      result = store.addApp(application);
+    });
+    await waitFor(() => expect(mocks.save).toHaveBeenCalled());
+    await act(async () => {
+      await store.logout();
+      resolve({ ...application, id: "unused" });
+      expect(await result).toBe(false);
+    });
+    expect(store.user).toBeNull();
+    expect(store.apps).toEqual([]);
+    expect(store.form.open).toBe(false);
+  });
+});

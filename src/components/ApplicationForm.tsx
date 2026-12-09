@@ -25,6 +25,7 @@ import {
   type Status,
 } from "../lib/data";
 import { isUrl, normalizeUrl } from "../lib/notes";
+import useImagePreviews from "../lib/useImagePreviews";
 import { useIsMobile, useStore } from "../lib/store";
 import { LinkPreview } from "./NoteForm";
 import {
@@ -99,7 +100,8 @@ function validateStep(step: number, x: Draft) {
 }
 
 export default function ApplicationForm() {
-  const { form, closeForm, apps, addApp, updateApp, toast, updateNote } = useStore();
+  const { form, closeForm, apps, addApp, updateApp, toast, saving } = useStore();
+  const imagePreview = useImagePreviews(form.open);
   const isMobile = useIsMobile();
   const editing = form.id ? apps.find((a) => a.id === form.id) : undefined;
   const [d, setD] = useState<Draft>(blank);
@@ -157,7 +159,8 @@ export default function ApplicationForm() {
     else save();
   };
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     // Re-check required steps in case they were skipped via edit links.
     for (const s of [0, 1]) {
       const e = validateStep(s, d);
@@ -181,12 +184,11 @@ export default function ApplicationForm() {
       },
     };
     if (editing) {
-      updateApp(editing.id, clean);
+      if (!(await updateApp(editing.id, clean))) return;
       toast("Changes saved");
     } else {
-      addApp(clean);
+      if (!(await addApp(clean, form.noteId))) return;
       if (form.noteId) {
-        updateNote(form.noteId, { status: "applied" });
         toast(`${clean.company} moved to Applications`);
       } else toast(`${clean.company} added`);
     }
@@ -195,21 +197,19 @@ export default function ApplicationForm() {
   };
 
   const requestClose = () => {
-    if (saved) return;
+    if (saved || saving) return;
     if (JSON.stringify(d) !== snapshot.current) setConfirmDiscard(true);
     else closeForm();
   };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!saved) next();
+    if (!saved && !saving) next();
   };
 
   /* images */
   const addImages = (files: File[]) => {
-    const imgs = files
-      .filter((f) => f.type.startsWith("image/"))
-      .map((f) => URL.createObjectURL(f));
+    const imgs = files.filter((f) => f.type.startsWith("image/")).map(imagePreview);
     if (!imgs.length) return;
     setD((x) => ({ ...x, images: [...x.images, ...imgs].slice(0, 8) }));
     setLoading((l) => [...l, ...imgs]);
@@ -374,14 +374,18 @@ export default function ApplicationForm() {
               type="button"
               variant="ghost"
               onClick={() => goTo(step - 1)}
-              disabled={saved}
+              disabled={saved || saving}
               className="px-3.5"
             >
               <ArrowLeft className="size-4" /> Back
             </Button>
           )}
           <motion.div animate={shake} className={cx("md:ml-auto", isMobile ? "flex-1" : "")}>
-            <Button type="submit" disabled={saved} className={cx("w-full md:min-w-[160px]")}>
+            <Button
+              type="submit"
+              disabled={saved || saving}
+              className={cx("w-full md:min-w-[160px]")}
+            >
               {step === LAST ? (
                 <>
                   <Check className="size-4" strokeWidth={2.5} />{" "}

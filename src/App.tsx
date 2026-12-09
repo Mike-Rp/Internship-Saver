@@ -6,7 +6,7 @@ import NoteDetail from "./components/NoteDetail";
 import AppShell from "./components/AppShell";
 import ApplicationForm from "./components/ApplicationForm";
 import ApplicationDetail from "./components/ApplicationDetail";
-import { Toaster } from "./components/ui";
+import { Button, Toaster } from "./components/ui";
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Login = lazy(() => import("./pages/Auth").then((module) => ({ default: module.Login })));
@@ -17,9 +17,31 @@ const Settings = lazy(() => import("./pages/Settings"));
 const Notes = lazy(() => import("./pages/Notes"));
 
 function Routes() {
-  const { route, user } = useStore();
+  const { route, user, loading, loadError, retryLoad, saving, logout } = useStore();
   const inApp = APP_ROUTES.includes(route);
   const top = inApp ? "app" : route;
+  if (inApp && loadError)
+    return (
+      <>
+        <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
+          <h1 className="text-2xl font-semibold">Your workspace couldn't load</h1>
+          <p role="alert" className="text-muted">
+            {loadError}
+          </p>
+          <Button onClick={retryLoad}>Try again</Button>
+          <Button variant="ghost" onClick={logout}>
+            Log out
+          </Button>
+        </main>
+        <Toaster />
+      </>
+    );
+  if (inApp && loading)
+    return (
+      <div role="status" className="flex min-h-dvh items-center justify-center text-muted">
+        Loading your workspace…
+      </div>
+    );
   return (
     <>
       <Suspense
@@ -60,6 +82,14 @@ function Routes() {
         </>
       )}
       <Toaster />
+      {saving && (
+        <div
+          role="status"
+          className="fixed right-4 bottom-24 z-[100] rounded-full border border-line bg-card px-4 py-2 text-xs text-muted shadow-card md:bottom-4"
+        >
+          Saving…
+        </div>
+      )}
     </>
   );
 }

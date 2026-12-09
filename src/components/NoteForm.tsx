@@ -13,6 +13,7 @@ import {
   type NotePlatform,
 } from "../lib/notes";
 import { useStore } from "../lib/store";
+import useImagePreviews from "../lib/useImagePreviews";
 import Lightbox from "./Lightbox";
 import {
   Button,
@@ -63,7 +64,8 @@ export function LinkPreview({ url, className }: { url: string; className?: strin
 }
 
 export default function NoteForm() {
-  const { noteForm, closeNoteForm, notes, addNote, updateNote, toast } = useStore();
+  const { noteForm, closeNoteForm, notes, addNote, updateNote, toast, saving } = useStore();
+  const imagePreview = useImagePreviews(noteForm.open);
   const editing = noteForm.id ? notes.find((n) => n.id === noteForm.id) : undefined;
   const [d, setD] = useState<Draft>(blank);
   const [titleError, setTitleError] = useState<string>();
@@ -89,9 +91,7 @@ export default function NoteForm() {
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
 
   const addImages = (files: File[]) => {
-    const imgs = files
-      .filter((f) => f.type.startsWith("image/"))
-      .map((f) => URL.createObjectURL(f));
+    const imgs = files.filter((f) => f.type.startsWith("image/")).map(imagePreview);
     if (!imgs.length) return;
     setD((x) => ({ ...x, images: [...x.images, ...imgs].slice(0, 12) }));
     // Local previews are instant; the shimmer mimics an upload so the state is visible.
@@ -156,7 +156,8 @@ export default function NoteForm() {
     addImages([...e.dataTransfer.files]);
   };
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     if (linkUrl.trim() && !isUrl(linkUrl)) {
       setLinkError("That doesn’t look like a link yet.");
       document.getElementById("n-link-url")?.focus();
@@ -182,8 +183,9 @@ export default function NoteForm() {
       deadline: d.deadline || undefined,
       reminder: !!d.deadline && d.reminder,
     };
-    if (editing) updateNote(editing.id, clean);
-    else addNote(clean);
+    if (editing) {
+      if (!(await updateNote(editing.id, clean))) return;
+    } else if (!(await addNote(clean))) return;
     toast("Note saved");
     closeNoteForm();
   };
@@ -191,7 +193,9 @@ export default function NoteForm() {
   return (
     <Surface
       open={noteForm.open}
-      onClose={closeNoteForm}
+      onClose={() => {
+        if (!saving) closeNoteForm();
+      }}
       origin={noteForm.origin}
       label={editing ? "Edit note" : "New note"}
       width={640}
@@ -202,7 +206,7 @@ export default function NoteForm() {
           <h2 className="text-xl font-semibold">{editing ? "Edit note" : "New note"}</h2>
           <p className="text-[13px] text-muted">Somewhere to apply, a link, a screenshot.</p>
         </div>
-        <IconButton label="Close" onClick={closeNoteForm} className="bg-fg/5">
+        <IconButton label="Close" onClick={closeNoteForm} disabled={saving} className="bg-fg/5">
           <X className="size-[18px]" />
         </IconButton>
       </div>
@@ -556,10 +560,15 @@ export default function NoteForm() {
       </div>
 
       <div className="flex shrink-0 gap-2 border-t border-line px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] md:justify-end md:px-6 md:pb-4">
-        <Button variant="secondary" onClick={closeNoteForm} className="flex-1 md:flex-none">
+        <Button
+          variant="secondary"
+          onClick={closeNoteForm}
+          disabled={saving}
+          className="flex-1 md:flex-none"
+        >
           Cancel
         </Button>
-        <Button onClick={save} className="flex-1 md:flex-none md:px-6">
+        <Button onClick={save} disabled={saving} className="flex-1 md:flex-none md:px-6">
           Save note
         </Button>
       </div>

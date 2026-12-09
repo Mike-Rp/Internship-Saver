@@ -87,19 +87,20 @@ function ThemeOption({ value, label, icon }: { value: ThemePref; label: string; 
 }
 
 export default function Settings() {
-  const { user, updateUser, logout, toast, goal, setGoal, apps } = useStore();
+  const { user, updateUser, logout, toast, goal, setGoal, apps, saving } = useStore();
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [err, setErr] = useState<{ name?: string; email?: string }>({});
   const dirty = name !== user?.name || email !== user?.email;
 
-  const saveProfile = () => {
+  const saveProfile = async () => {
+    if (saving) return;
     const e: typeof err = {};
     if (!name.trim()) e.name = "Name can’t be empty.";
     if (!/^\S+@\S+\.\S+$/.test(email)) e.email = "Enter a valid email.";
     setErr(e);
     if (Object.keys(e).length) return;
-    updateUser({ name: name.trim(), email });
+    if (!(await updateUser({ name: name.trim(), email }))) return;
     toast("Profile updated");
   };
 
@@ -114,7 +115,7 @@ export default function Settings() {
             <Avatar name={name || "M"} size={56} />
             <div>
               <p className="font-semibold">{user?.name}</p>
-              <p className="text-sm text-muted">Demo profile</p>
+              <p className="text-sm text-muted">Your internship workspace</p>
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -139,7 +140,7 @@ export default function Settings() {
             </Field>
           </div>
           <div className="mt-5 flex justify-end">
-            <Button onClick={saveProfile} disabled={!dirty} className="w-full sm:w-auto">
+            <Button onClick={saveProfile} disabled={!dirty || saving} className="w-full sm:w-auto">
               Save profile
             </Button>
           </div>
@@ -207,7 +208,7 @@ export default function Settings() {
             </Button>
           </div>
           <p className="mt-4 text-xs text-muted">
-            This is a prototype. Everything lives in memory and resets when you refresh.
+            Your applications, notes, and screenshots are saved to your private account.
           </p>
         </Section>
       </div>

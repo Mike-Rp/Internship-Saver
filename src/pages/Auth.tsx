@@ -1,16 +1,8 @@
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Eye,
-  EyeOff,
-  KeyRound,
-  LoaderCircle,
-  Mail,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, LoaderCircle } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useStore } from "../lib/store";
+import { errorMessage } from "../lib/workspace";
 import { Button, Field, LogoMark, spring, TextInput, ThemeToggle } from "../components/ui";
 
 function AuthShell({ children }: { children: ReactNode }) {
@@ -92,92 +84,67 @@ function PasswordInput({
 
 export function Login() {
   const { navigate, login } = useStore();
-  const [email, setEmail] = useState("mikha@example.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
-  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const shake = useAnimationControls();
-
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const next: typeof errors = {};
-    if (!email.trim()) next.email = "Enter your email.";
-    else if (!/^\S+@\S+\.\S+$/.test(email)) next.email = "That email doesn't look quite right.";
-    if (!password) next.password = "Enter your password.";
-    setErrors(next);
-    if (Object.keys(next).length) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await login(email, password);
+    } catch (cause) {
+      setError(errorMessage(cause));
       shake.start({ x: [0, -6, 6, -4, 4, 0], transition: { duration: 0.35 } });
-      return;
+    } finally {
+      setBusy(false);
     }
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      if (password.toLowerCase() === "wrong") {
-        setErrors({ form: "Email and password don't match. Try again." });
-        shake.start({ x: [0, -6, 6, -4, 4, 0], transition: { duration: 0.35 } });
-        return;
-      }
-      login(email);
-    }, 700);
   };
-
   return (
     <AuthShell>
       <LogoMark size={44} />
       <h1 className="mt-6 text-[28px] font-semibold">Welcome back</h1>
       <p className="mt-1.5 text-[15px] text-muted">Log in to pick up where you left off.</p>
-      <motion.form
-        animate={shake}
-        onSubmit={submit}
-        noValidate
-        className="mt-7 flex flex-col gap-4"
-      >
-        <AnimatePresence initial={false}>
-          {errors.form && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={spring}
-              className="overflow-hidden"
-            >
-              <div
-                role="alert"
-                className="rounded-[12px] bg-red-500/10 px-3.5 py-3 text-sm text-red-700 dark:text-red-300"
-              >
-                {errors.form}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <Field label="Email" htmlFor="email" error={errors.email}>
+      <motion.form animate={shake} onSubmit={submit} className="mt-7 flex flex-col gap-4">
+        {error && (
+          <p
+            role="alert"
+            className="rounded-[12px] bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300"
+          >
+            {error}
+          </p>
+        )}
+        <Field label="Email" htmlFor="email">
           <TextInput
             id="email"
+            required
             type="email"
-            inputMode="email"
             autoComplete="email"
-            placeholder="you@school.edu.ph"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            error={errors.email}
+            placeholder="you@school.edu.ph"
           />
         </Field>
-        <Field label="Password" htmlFor="password" error={errors.password}>
+        <Field label="Password" htmlFor="password">
           <PasswordInput
             id="password"
             value={password}
             onChange={setPassword}
-            error={errors.password}
             autoComplete="current-password"
           />
         </Field>
-        <Button type="submit" size="lg" disabled={loading} className="mt-2 w-full">
-          {loading ? <LoaderCircle className="size-4 animate-spin" /> : "Log in"}
+        <Button type="submit" size="lg" disabled={busy || !password} className="mt-2 w-full">
+          {busy ? (
+            <>
+              <LoaderCircle className="size-4 animate-spin" /> Logging in…
+            </>
+          ) : (
+            "Log in"
+          )}
         </Button>
-        <p className="rounded-[12px] bg-subtle px-3.5 py-2.5 text-[13px] text-muted">
-          Demo: any email and password works. Use the password{" "}
-          <span className="font-mono text-fg">wrong</span> to see the error state.
-        </p>
       </motion.form>
       <p className="mt-6 text-center text-sm text-muted">
         Don't have access?{" "}
@@ -193,192 +160,166 @@ export function Login() {
 }
 
 export function Access() {
-  const { navigate, login } = useStore();
+  const { navigate, register } = useStore();
   const [code, setCode] = useState("");
-  const [codeError, setCodeError] = useState<string>();
-  const [verified, setVerified] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const [next, setNext] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string }>({});
-  const shake = useAnimationControls();
-
-  const checkCode = (e: FormEvent) => {
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const create = async (e: FormEvent) => {
     e.preventDefault();
-    if (!code.trim()) {
-      setCodeError("Enter the code you received.");
+    if (busy) return;
+    if (!name.trim() || password.length < 8) {
+      setError("Enter your name and a password with at least 8 characters.");
       return;
     }
-    setChecking(true);
-    setTimeout(() => {
-      setChecking(false);
-      if (code.trim().toUpperCase() === "INTERN-2026") {
-        setCodeError(undefined);
-        setVerified(true);
-      } else {
-        setCodeError("Hmm, that code didn't work. Double-check it or reach out for a new one.");
-        shake.start({ x: [0, -6, 6, -4, 4, 0], transition: { duration: 0.35 } });
+    setBusy(true);
+    setError("");
+    try {
+      const signedIn = await register(email, password, name, code);
+      if (!signedIn) {
+        setSent(true);
+        setPassword("");
       }
-    }, 600);
+    } catch (cause) {
+      const message = errorMessage(cause);
+      setError(
+        message.includes("Database error saving new user")
+          ? "We couldn't create your account. Check your access code or contact the person who invited you."
+          : message,
+      );
+    } finally {
+      setBusy(false);
+    }
   };
-
-  const create = (e: FormEvent) => {
-    e.preventDefault();
-    const next: typeof errors = {};
-    if (!name.trim()) next.name = "What should we call you?";
-    if (!/^\S+@\S+\.\S+$/.test(email)) next.email = "Enter a valid email.";
-    if (password.length < 8) next.password = "Use at least 8 characters.";
-    setErrors(next);
-    if (Object.keys(next).length) return;
-    login(email, name);
-  };
-
   return (
     <AuthShell>
       <div className="flex size-11 items-center justify-center rounded-[14px] bg-accent-soft text-accent">
-        <KeyRound className="size-5" strokeWidth={1.75} />
+        <KeyRound className="size-5" />
       </div>
       <h1 className="mt-6 text-[28px] font-semibold">Request access</h1>
       <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
-        Internship Saver is invite-only for now. Enter your access code to create an account, or
-        contact me to get one.
+        Your next opportunity starts here. Use your invitation to create a private workspace.
       </p>
-
-      <motion.form
-        animate={shake}
-        onSubmit={checkCode}
-        noValidate
-        className="mt-7 flex flex-col gap-3"
-      >
-        <Field
-          label="Access code"
-          htmlFor="code"
-          error={codeError}
-          hint={verified ? undefined : "Demo code: INTERN-2026"}
-        >
-          <div className="relative">
-            <TextInput
-              id="code"
-              value={code}
-              disabled={verified}
-              onChange={(e) => {
-                setCode(e.target.value.toUpperCase());
-                setCodeError(undefined);
-              }}
-              placeholder="XXXXXX-0000"
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              error={codeError}
-              className="font-mono tracking-[0.08em] disabled:opacity-100"
-            />
-            <AnimatePresence>
-              {verified && (
-                <motion.span
-                  initial={{ scale: 0, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: "spring", bounce: 0.4, duration: 0.5 }}
-                  className="absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-500 text-white"
-                >
-                  <Check className="size-3.5" strokeWidth={3} />
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </div>
-        </Field>
-        {!verified && (
-          <Button type="submit" size="lg" disabled={checking} className="w-full">
-            {checking ? (
-              <LoaderCircle className="size-4 animate-spin" />
-            ) : (
-              <>
-                Continue <ArrowRight className="size-4" />
-              </>
-            )}
+      {sent ? (
+        <div role="status" className="mt-6 rounded-[12px] bg-subtle p-4">
+          <Check className="mb-2 size-5 text-accent" />
+          <p className="font-medium">Check your email</p>
+          <p className="mt-1 text-sm text-muted">
+            If this address is eligible, you'll receive a confirmation link. Open it to finish
+            creating your account, then log in.
+          </p>
+          <Button variant="secondary" onClick={() => navigate("login")} className="mt-4 w-full">
+            Go to login
           </Button>
-        )}
-      </motion.form>
-
-      <AnimatePresence initial={false}>
-        {verified && (
-          <motion.form
-            onSubmit={create}
-            noValidate
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            transition={{ type: "spring", bounce: 0, duration: 0.6 }}
-            className="overflow-hidden"
+        </div>
+      ) : (
+        <>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (code.trim()) {
+                setNext(true);
+                setError("");
+              }
+            }}
+            className="mt-7 flex flex-col gap-3"
           >
-            <div className="flex flex-col gap-4 pt-5">
-              <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
-                Code accepted. Create your account.
-              </p>
-              <Field label="Full name" htmlFor="name" error={errors.name}>
-                <TextInput
-                  id="name"
-                  autoComplete="name"
-                  placeholder="Mikha Reyes"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  error={errors.name}
-                />
-              </Field>
-              <Field label="Email" htmlFor="aemail" error={errors.email}>
-                <TextInput
-                  id="aemail"
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  placeholder="you@school.edu.ph"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  error={errors.email}
-                />
-              </Field>
-              <Field
-                label="Password"
-                htmlFor="apass"
-                error={errors.password}
-                hint="At least 8 characters."
-              >
-                <PasswordInput
-                  id="apass"
-                  value={password}
-                  onChange={setPassword}
-                  error={errors.password}
-                  autoComplete="new-password"
-                />
-              </Field>
-              <Button type="submit" size="lg" className="mt-1 w-full">
-                Create account
+            <Field
+              label="Access code"
+              htmlFor="code"
+              hint="Use the code shared by the person who invited you."
+            >
+              <TextInput
+                id="code"
+                required
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                autoComplete="off"
+                spellCheck={false}
+                className="font-mono tracking-[0.08em]"
+                placeholder="Your invitation code"
+              />
+            </Field>
+            {!next && (
+              <Button type="submit" size="lg" className="w-full">
+                Continue <ArrowRight className="size-4" />
               </Button>
-            </div>
-          </motion.form>
-        )}
-      </AnimatePresence>
-
-      <div className="mt-6 flex flex-col items-center gap-0.5 text-sm text-muted">
-        <p className="rounded-[12px] bg-subtle px-3.5 py-2.5 text-[13px]">
-          Demo only: no account is created and passwords are not verified. Use sample details. Demo
-          code: INTERN-2026.
-        </p>
-        <a
-          href="mailto:mikha@example.com?subject=Internship%20Saver%20access%20code"
-          className="press inline-flex min-h-11 items-center gap-1.5 font-medium text-accent hover:text-accent-hover"
+            )}
+          </form>
+          <AnimatePresence>
+            {next && (
+              <motion.form
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                transition={spring}
+                onSubmit={create}
+                className="flex flex-col gap-4 overflow-hidden pt-5"
+              >
+                <Field label="Full name" htmlFor="name">
+                  <TextInput
+                    id="name"
+                    required
+                    maxLength={200}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    autoComplete="name"
+                    placeholder="Your name"
+                  />
+                </Field>
+                <Field label="Email" htmlFor="aemail">
+                  <TextInput
+                    id="aemail"
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
+                    placeholder="you@school.edu.ph"
+                  />
+                </Field>
+                <Field label="Password" htmlFor="apass" hint="At least 8 characters.">
+                  <PasswordInput
+                    id="apass"
+                    value={password}
+                    onChange={setPassword}
+                    autoComplete="new-password"
+                  />
+                </Field>
+                {error && (
+                  <p
+                    role="alert"
+                    className="rounded-[12px] bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300"
+                  >
+                    {error}
+                  </p>
+                )}
+                <Button type="submit" size="lg" disabled={busy || !code.trim()} className="w-full">
+                  {busy ? (
+                    <>
+                      <LoaderCircle className="size-4 animate-spin" /> Creating account…
+                    </>
+                  ) : (
+                    "Create account"
+                  )}
+                </Button>
+              </motion.form>
+            )}
+          </AnimatePresence>
+        </>
+      )}
+      <p className="mt-6 text-center text-sm text-muted">
+        Already have an account?{" "}
+        <button
+          onClick={() => navigate("login")}
+          className="press inline-flex min-h-11 items-center font-medium text-accent hover:text-accent-hover"
         >
-          <Mail className="size-4" /> Contact me for a code
-        </a>
-        <p>
-          Already have an account?{" "}
-          <button
-            onClick={() => navigate("login")}
-            className="press inline-flex min-h-11 items-center font-medium text-fg"
-          >
-            Log in
-          </button>
-        </p>
-      </div>
+          Log in
+        </button>
+      </p>
     </AuthShell>
   );
 }

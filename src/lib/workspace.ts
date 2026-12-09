@@ -1,0 +1,185 @@
+import type { Application } from "./data";
+import type { Note } from "./notes";
+import { database } from "./supabase";
+
+export interface Profile {
+  id: string;
+  name: string;
+  goal: number;
+  dismissed: string[];
+}
+
+export interface Workspace {
+  ownerId: string;
+  profile: Profile;
+  apps: Application[];
+  notes: Note[];
+}
+
+const imagePaths = new Map<string, string>();
+const bucket = () => database().storage.from("attachments");
+const prefix = "storage:";
+
+export function clearImageCache() {
+  imagePaths.clear();
+}
+
+export function errorMessage(error: unknown) {
+  if (error && typeof error === "object" && "message" in error) return String(error.message);
+  return "Something went wrong. Please try again.";
+}
+
+export async function displayImages(images: string[], ownerId: string) {
+  return Promise.all(
+    images.map(async (image) => {
+      if (!image.startsWith(prefix)) return image;
+      const path = image.slice(prefix.length);
+      if (!path.startsWith(`${ownerId}/`))
+        throw new Error("This attachment belongs to another account.");
+      const { data, error } = await bucket().createSignedUrl(path, 3600);
+      if (error) throw error;
+      imagePaths.set(data.signedUrl, path);
+      return data.signedUrl;
+    }),
+  );
+}
+
+async function storeImages(images: string[], ownerId: string) {
+  return Promise.all(
+    images.map(async (image) => {
+      const cached = imagePaths.get(image);
+      if (cached?.startsWith(`${ownerId}/`)) return `${prefix}${cached}`;
+      if (image.startsWith(prefix) && image.slice(prefix.length).startsWith(`${ownerId}/`))
+        return image;
+      if (!image.startsWith("blob:")) throw new Error("Please reattach this image before saving.");
+      const response = await fetch(image);
+      const blob = await response.blob();
+      if (
+        !response.ok ||
+        !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(blob.type)
+      ) {
+        throw new Error("Choose a PNG, JPEG, WebP, or GIF image.");
+      }
+      if (blob.size > 5 * 1024 * 1024) throw new Error("Each screenshot must be 5 MB or smaller.");
+      const path = `${ownerId}/${crypto.randomUUID()}`;
+      const { error } = await bucket().upload(path, blob, {
+        contentType: blob.type,
+        upsert: false,
+      });
+      if (error) throw error;
+      imagePaths.set(image, path);
+      return `${prefix}${path}`;
+    }),
+  );
+}
+
+async function rows<T extends Application | Note>(
+  table: "applications" | "notes",
+  ownerId: string,
+): Promise<T[]> {
+  const records: T[] = [];
+  // Supabase limits individual responses; paginate instead of truncating a large workspace.
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await database()
+      .from(table)
+      .select("id,data")
+      .eq("user_id", ownerId)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(offset, offset + 499);
+    if (error) throw error;
+    for (const row of data) {
+      const item = { ...row.data, id: row.id } as T;
+      item.images = await displayImages(item.images ?? [], ownerId);
+      records.push(item);
+    }
+    if (data.length < 500) return records;
+  }
+}
+
+export async function loadWorkspace(ownerId: string): Promise<Workspace> {
+  const [profile, apps, notes] = await Promise.all([
+    database().from("profiles").select("id,name,goal,dismissed").eq("id", ownerId).single(),
+    rows<Application>("applications", ownerId),
+    rows<Note>("notes", ownerId),
+  ]);
+  if (profile.error) throw profile.error;
+  return { ownerId, profile: profile.data as Profile, apps, notes };
+}
+
+export async function saveRecord<T extends Application | Note>(
+  table: "applications" | "notes",
+  item: T,
+  ownerId: string,
+  insert = false,
+): Promise<T> {
+  const images = await storeImages(item.images, ownerId);
+  const previews = await displayImages(images, ownerId);
+  const { id, ...payload } = item;
+  const data = { ...payload, images };
+  const query = insert
+    ? database().from(table).insert({ id, user_id: ownerId, data })
+    : database().from(table).update({ data }).eq("id", id).eq("user_id", ownerId);
+  const result = await query.select("id").single();
+  if (result.error) throw result.error;
+  // Sign before writing so a signing error cannot misreport a committed insert.
+  return { ...item, images: previews };
+}
+
+export async function refreshImageLinks(workspace: Workspace): Promise<Workspace> {
+  const renew = async <T extends Application | Note>(item: T): Promise<T> => ({
+    ...item,
+    images: await displayImages(
+      item.images.map((image) => {
+        const path = imagePaths.get(image);
+        return path ? `${prefix}${path}` : image;
+      }),
+      workspace.ownerId,
+    ),
+  });
+  const [apps, notes] = await Promise.all([
+    Promise.all(workspace.apps.map(renew)),
+    Promise.all(workspace.notes.map(renew)),
+  ]);
+  return { ...workspace, apps, notes };
+}
+
+export async function deleteRecord(table: "applications" | "notes", id: string, ownerId: string) {
+  const { error } = await database()
+    .from(table)
+    .delete()
+    .eq("id", id)
+    .eq("user_id", ownerId)
+    .select("id")
+    .single();
+  if (error) throw error;
+  // Files can be shared by duplicated notes and applications. Do not delete shared attachments here.
+}
+
+export async function createApplicationFromNote(
+  item: Application,
+  noteId: string,
+  ownerId: string,
+) {
+  const images = await storeImages(item.images, ownerId);
+  const previews = await displayImages(images, ownerId);
+  const { id, ...payload } = item;
+  const { error } = await database().rpc("create_application_from_note", {
+    p_id: id,
+    p_data: { ...payload, images },
+    p_note_id: noteId,
+  });
+  if (error) throw error;
+  return { ...item, images: previews };
+}
+
+export async function saveProfile(ownerId: string, patch: Partial<Omit<Profile, "id">>) {
+  const { data, error } = await database()
+    .from("profiles")
+    .update(patch)
+    .eq("id", ownerId)
+    .select("id,name,goal,dismissed")
+    .single();
+  if (error) throw error;
+  return data as Profile;
+}
