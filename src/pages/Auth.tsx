@@ -1,8 +1,9 @@
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, LoaderCircle } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useStore } from "../lib/store";
 import { errorMessage } from "../lib/workspace";
+import { database } from "../lib/supabase";
 import { Button, Field, LogoMark, spring, TextInput, ThemeToggle } from "../components/ui";
 
 function AuthShell({ children }: { children: ReactNode }) {
@@ -162,16 +163,49 @@ export function Login() {
 export function Access() {
   const { navigate, register } = useStore();
   const [code, setCode] = useState("");
-  const [next, setNext] = useState(false);
+  const [verifiedCode, setVerifiedCode] = useState<string | null>(null);
+  const next = verifiedCode !== null && verifiedCode === code.trim().toUpperCase();
+  const [checking, setChecking] = useState(false);
+  const [codeError, setCodeError] = useState("");
+  const request = useRef(0);
+  useEffect(
+    () => () => {
+      request.current += 1;
+    },
+    [],
+  );
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const checkCode = async (e: FormEvent) => {
+    e.preventDefault();
+    if (checking || busy || !code.trim()) return;
+    const currentRequest = ++request.current;
+    setChecking(true);
+    setCodeError("");
+    setVerifiedCode(null);
+    try {
+      const { data, error } = await database().rpc("validate_access_code", {
+        p_code: code.trim().toUpperCase(),
+      });
+      if (currentRequest !== request.current) return;
+      if (error) throw error;
+      if (data === true) setVerifiedCode(code.trim().toUpperCase());
+      else setCodeError("That access code is invalid or no longer active. Check it and try again.");
+    } catch {
+      if (currentRequest === request.current) {
+        setCodeError("We couldn't verify your code. Please try again in a moment.");
+      }
+    } finally {
+      if (currentRequest === request.current) setChecking(false);
+    }
+  };
   const create = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || checking || !next) return;
     if (!name.trim() || password.length < 8) {
       setError("Enter your name and a password with at least 8 characters.");
       return;
@@ -218,26 +252,28 @@ export function Access() {
         </div>
       ) : (
         <>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (code.trim()) {
-                setNext(true);
-                setError("");
-              }
-            }}
-            className="mt-7 flex flex-col gap-3"
-          >
+          <form onSubmit={checkCode} className="mt-7 flex flex-col gap-3">
             <Field
               label="Access code"
               htmlFor="code"
+              error={codeError}
               hint="Use the code shared by the person who invited you."
             >
               <TextInput
                 id="code"
                 required
+                maxLength={128}
+                disabled={busy}
                 value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                error={codeError}
+                onChange={(e) => {
+                  request.current += 1;
+                  setCode(e.target.value.toUpperCase());
+                  setVerifiedCode(null);
+                  setChecking(false);
+                  setCodeError("");
+                  setError("");
+                }}
                 autoComplete="off"
                 spellCheck={false}
                 className="font-mono tracking-[0.08em]"
@@ -245,8 +281,21 @@ export function Access() {
               />
             </Field>
             {!next && (
-              <Button type="submit" size="lg" className="w-full">
-                Continue <ArrowRight className="size-4" />
+              <Button
+                type="submit"
+                size="lg"
+                disabled={checking || !code.trim()}
+                className="w-full"
+              >
+                {checking ? (
+                  <>
+                    <LoaderCircle className="size-4 animate-spin" /> Checking code…
+                  </>
+                ) : (
+                  <>
+                    Continue <ArrowRight className="size-4" />
+                  </>
+                )}
               </Button>
             )}
           </form>

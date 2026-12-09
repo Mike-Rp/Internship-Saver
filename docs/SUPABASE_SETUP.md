@@ -25,6 +25,7 @@ Changes to local environment files require restarting a running Vite process.
 - `applications` and `notes`: UUID identifiers, an owning user, and a JSON record matching the UI model. Each query is scoped to the signed-in user and enforced again by Row Level Security.
 - `attachments`: a private bucket. Images are stored under a user UUID folder; signed URLs are generated for display and refreshed while the app is open. PNG, JPEG, WebP, and GIF files up to 5 MB each are supported.
 - `private.invite_codes`: administrator-only invitation codes. A database trigger validates the invitation during account creation and removes the code from the new user's metadata. Existing users can still log in after a code is disabled.
+- `validate_access_code`: checks a submitted code before showing the account form. It returns only a boolean; invitation records remain private. The account-creation trigger still validates the code again.
 - `create_application_from_note`: creates an application and marks its source note Applied in one database transaction.
 
 New accounts start with an empty workspace. No sample records are copied into real accounts. Theme preference remains local to each browser. Data is loaded at sign-in or refresh; this version does not live-sync simultaneous edits between tabs or devices.
