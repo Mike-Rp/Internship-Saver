@@ -19,6 +19,7 @@ import DatePicker from "./DatePicker";
 import Lightbox from "./Lightbox";
 import {
   Button,
+  ConfirmDialog,
   cx,
   Favicon,
   Field,
@@ -47,6 +48,17 @@ const blank = (): Draft => ({
   pinned: false,
 });
 
+function draftSnapshot(draft: Draft, linkUrl = "", linkLabel = "") {
+  return JSON.stringify({
+    ...draft,
+    company: draft.company ?? "",
+    position: draft.position ?? "",
+    deadline: draft.deadline ?? "",
+    linkUrl,
+    linkLabel,
+  });
+}
+
 export function LinkPreview({ url, className }: { url: string; className?: string }) {
   const p = previewFor(url);
   return (
@@ -70,9 +82,6 @@ export default function NoteForm() {
   const imagePreview = useImagePreviews(noteForm.open);
   const submission = useSubmissionGuard(true);
   const busy = saving || submission.pending;
-  const requestClose = () => {
-    if (!saving && !submission.isLocked()) closeNoteForm();
-  };
   const editing = noteForm.id ? notes.find((n) => n.id === noteForm.id) : undefined;
   const [d, setD] = useState<Draft>(blank);
   const [titleError, setTitleError] = useState<string>();
@@ -83,12 +92,23 @@ export default function NoteForm() {
   const [dropping, setDropping] = useState(false);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const snapshot = useRef(draftSnapshot(blank()));
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const requestClose = () => {
+    if (saving || submission.isLocked() || confirmDiscard) return;
+    if (draftSnapshot(d, linkUrl, linkLabel) !== snapshot.current) setConfirmDiscard(true);
+    else closeNoteForm();
+  };
 
   useEffect(() => {
     if (!noteForm.open) return;
     submission.reset();
-    setD(editing ? { ...blank(), ...editing } : blank());
+    const initial = editing ? { ...blank(), ...editing } : blank();
+    setD(initial);
+    snapshot.current = draftSnapshot(initial);
+    setConfirmDiscard(false);
     setTitleError(undefined);
     setLinkUrl("");
     setLinkLabel("");
@@ -586,6 +606,19 @@ export default function NoteForm() {
         </Button>
       </div>
       <Lightbox images={d.images} index={lightbox} onChange={setLightbox} />
+      <ConfirmDialog
+        open={noteForm.open && confirmDiscard}
+        title="Discard changes?"
+        body="Your note has unsaved changes. Discard them or keep editing."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          if (saving || submission.isLocked()) return;
+          setConfirmDiscard(false);
+          closeNoteForm();
+        }}
+      />
     </Surface>
   );
 }
