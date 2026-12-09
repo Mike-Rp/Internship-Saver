@@ -26,6 +26,7 @@ import {
 } from "../lib/data";
 import { isUrl, normalizeUrl } from "../lib/notes";
 import useImagePreviews from "../lib/useImagePreviews";
+import useSubmissionGuard from "../lib/useSubmissionGuard";
 import DatePicker from "./DatePicker";
 import { useIsMobile, useStore } from "../lib/store";
 import { LinkPreview } from "./NoteForm";
@@ -103,6 +104,8 @@ function validateStep(step: number, x: Draft) {
 export default function ApplicationForm() {
   const { form, closeForm, apps, addApp, updateApp, toast, saving } = useStore();
   const imagePreview = useImagePreviews(form.open);
+  const submission = useSubmissionGuard(true);
+  const busy = saving || submission.pending;
   const isMobile = useIsMobile();
   const editing = form.id ? apps.find((a) => a.id === form.id) : undefined;
   const [d, setD] = useState<Draft>(blank);
@@ -130,6 +133,7 @@ export default function ApplicationForm() {
     setDir(1);
     setErrors({});
     setSaved(false);
+    submission.reset();
     setConfirmDiscard(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.open, form.id]);
@@ -161,7 +165,7 @@ export default function ApplicationForm() {
   };
 
   const save = async () => {
-    if (saving) return;
+    if (saving || submission.isLocked()) return;
     // Re-check required steps in case they were skipped via edit links.
     for (const s of [0, 1]) {
       const e = validateStep(s, d);
@@ -185,28 +189,39 @@ export default function ApplicationForm() {
         d.status === "applied" ? d.dateApplied : todayIso(),
       ),
     };
-    if (editing) {
-      if (!(await updateApp(editing.id, clean))) return;
-      toast("Changes saved");
-    } else {
-      if (!(await addApp(clean, form.noteId))) return;
-      if (form.noteId) {
-        toast(`${clean.company} moved to Applications`);
-      } else toast(`${clean.company} added`);
-    }
-    setSaved(true);
-    setTimeout(closeForm, 950);
+    await submission.run(async () => {
+      try {
+        if (editing) {
+          if (!(await updateApp(editing.id, clean))) return false;
+          toast("Changes saved");
+        } else {
+          if (!(await addApp(clean, form.noteId))) return false;
+          if (form.noteId) {
+            toast(`${clean.company} moved to Applications`);
+          } else toast(`${clean.company} added`);
+        }
+        setSaved(true);
+        setTimeout(closeForm, 950);
+        return true;
+      } catch {
+        toast(
+          "Could not save the application. Your changes are still here—please try again.",
+          "danger",
+        );
+        return false;
+      }
+    });
   };
 
   const requestClose = () => {
-    if (saved || saving) return;
+    if (saved || busy || submission.isLocked()) return;
     if (JSON.stringify(d) !== snapshot.current) setConfirmDiscard(true);
     else closeForm();
   };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!saved && !saving) next();
+    if (!saved && !busy && !submission.isLocked()) next();
   };
 
   /* images */
@@ -256,6 +271,14 @@ export default function ApplicationForm() {
     >
       <form
         onSubmit={onSubmit}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Enter" &&
+            event.repeat &&
+            !(event.target instanceof HTMLTextAreaElement)
+          )
+            event.preventDefault();
+        }}
         autoComplete="off"
         noValidate
         className="flex min-h-0 flex-1 flex-col"
@@ -381,7 +404,7 @@ export default function ApplicationForm() {
               type="button"
               variant="ghost"
               onClick={() => goTo(step - 1)}
-              disabled={saved || saving}
+              disabled={saved || busy}
               className="px-3.5"
             >
               <ArrowLeft className="size-4" /> Back
@@ -390,7 +413,7 @@ export default function ApplicationForm() {
           <motion.div animate={shake} className={cx("md:ml-auto", isMobile ? "flex-1" : "")}>
             <Button
               type="submit"
-              disabled={saved || saving}
+              disabled={saved || busy}
               className={cx("w-full md:min-w-[160px]")}
             >
               {step === LAST ? (

@@ -18,6 +18,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isUrl, normalizeUrl, previewFor, uid, type Note } from "../lib/notes";
 import { originFrom, useStore } from "../lib/store";
+import useSubmissionGuard from "../lib/useSubmissionGuard";
 import { LinkPreview } from "../components/NoteForm";
 import { DeadlinePill, NotePlatformBadge, NoteStatusPill } from "../components/NoteBits";
 import {
@@ -239,46 +240,58 @@ export default function Notes() {
 function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
   const { addNote, toast, saving } = useStore();
   const [text, setText] = useState("");
+  const textRef = useRef("");
+  const submission = useSubmissionGuard();
+  const busy = saving || submission.pending;
   const [focused, setFocused] = useState(false);
   const looksLikeUrl = isUrl(text);
 
   const create = async () => {
-    if (saving) return;
-    const t = text.trim();
+    if (saving || submission.isLocked()) return;
+    const t = textRef.current.trim();
     if (!t) return;
-    let id: string | null;
-    if (isUrl(t)) {
-      const p = previewFor(t);
-      id = await addNote({
-        title: p.title,
-        platform: p.platform,
-        body: "",
-        links: [{ id: uid(), url: normalizeUrl(t) }],
-        images: [],
-        reminder: false,
-        status: "toapply",
-        pinned: false,
-      });
-      if (!id) return;
-      toast("Link saved");
-    } else {
-      const [first, ...rest] = t.split(/\n/);
-      const title = first.length > 64 ? first.slice(0, 61).trimEnd() + "…" : first;
-      id = await addNote({
-        title,
-        platform: "other",
-        body: first.length > 64 || rest.length ? t : "",
-        links: [],
-        images: [],
-        reminder: false,
-        status: "toapply",
-        pinned: false,
-      });
-      if (!id) return;
-      toast("Note saved");
-    }
-    setText("");
-    onCreated(id);
+    await submission.run(async () => {
+      try {
+        let id: string | null;
+        if (isUrl(t)) {
+          const p = previewFor(t);
+          id = await addNote({
+            title: p.title,
+            platform: p.platform,
+            body: "",
+            links: [{ id: uid(), url: normalizeUrl(t) }],
+            images: [],
+            reminder: false,
+            status: "toapply",
+            pinned: false,
+          });
+          if (!id) return false;
+          toast("Link saved");
+        } else {
+          const [first, ...rest] = t.split(/\n/);
+          const title = first.length > 64 ? first.slice(0, 61).trimEnd() + "…" : first;
+          id = await addNote({
+            title,
+            platform: "other",
+            body: first.length > 64 || rest.length ? t : "",
+            links: [],
+            images: [],
+            reminder: false,
+            status: "toapply",
+            pinned: false,
+          });
+          if (!id) return false;
+          toast("Note saved");
+        }
+        textRef.current = "";
+        setText("");
+        onCreated(id);
+        return true;
+      } catch {
+        toast("Could not save the note. Please try again.", "danger");
+        return false;
+      }
+    });
   };
 
   return (
@@ -298,34 +311,50 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
         </span>
         <input
           value={text}
-          disabled={saving}
-          onChange={(e) => setText(e.target.value)}
+          disabled={busy}
+          onChange={(e) => {
+            textRef.current = e.target.value;
+            setText(e.target.value);
+          }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), create())}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            if (!e.repeat) void create();
+          }}
           onPaste={async (e) => {
             const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
             if (!file) return;
             e.preventDefault();
-            const preview = URL.createObjectURL(file);
-            let id: string | null;
-            try {
-              id = await addNote({
-                title: "Screenshot",
-                platform: "other",
-                body: "",
-                links: [],
-                images: [preview],
-                reminder: false,
-                status: "toapply",
-                pinned: false,
-              });
-            } finally {
-              URL.revokeObjectURL(preview);
-            }
-            if (!id) return;
-            toast("Screenshot saved");
-            onCreated(id);
+            if (saving) return;
+            await submission.run(async () => {
+              try {
+                const preview = URL.createObjectURL(file);
+                let id: string | null;
+                try {
+                  id = await addNote({
+                    title: "Screenshot",
+                    platform: "other",
+                    body: "",
+                    links: [],
+                    images: [preview],
+                    reminder: false,
+                    status: "toapply",
+                    pinned: false,
+                  });
+                } finally {
+                  URL.revokeObjectURL(preview);
+                }
+                if (!id) return false;
+                toast("Screenshot saved");
+                onCreated(id);
+                return true;
+              } catch {
+                toast("Could not save the screenshot. Please paste it again to retry.", "danger");
+                return false;
+              }
+            });
           }}
           placeholder="Paste a link or type a note…"
           aria-label="Quick capture"
@@ -340,7 +369,7 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
               exit={{ opacity: 0, scale: 0.8 }}
               transition={spring}
               onClick={create}
-              disabled={saving}
+              disabled={busy}
               className="press flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] bg-accent px-3.5 text-sm font-semibold text-white hover:bg-accent-hover"
             >
               <span className="hidden sm:inline">Save</span> <CornerDownLeft className="size-4" />

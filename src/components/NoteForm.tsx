@@ -14,6 +14,7 @@ import {
 } from "../lib/notes";
 import { useStore } from "../lib/store";
 import useImagePreviews from "../lib/useImagePreviews";
+import useSubmissionGuard from "../lib/useSubmissionGuard";
 import DatePicker from "./DatePicker";
 import Lightbox from "./Lightbox";
 import {
@@ -67,6 +68,11 @@ export function LinkPreview({ url, className }: { url: string; className?: strin
 export default function NoteForm() {
   const { noteForm, closeNoteForm, notes, addNote, updateNote, toast, saving } = useStore();
   const imagePreview = useImagePreviews(noteForm.open);
+  const submission = useSubmissionGuard(true);
+  const busy = saving || submission.pending;
+  const requestClose = () => {
+    if (!saving && !submission.isLocked()) closeNoteForm();
+  };
   const editing = noteForm.id ? notes.find((n) => n.id === noteForm.id) : undefined;
   const [d, setD] = useState<Draft>(blank);
   const [titleError, setTitleError] = useState<string>();
@@ -81,6 +87,7 @@ export default function NoteForm() {
 
   useEffect(() => {
     if (!noteForm.open) return;
+    submission.reset();
     setD(editing ? { ...blank(), ...editing } : blank());
     setTitleError(undefined);
     setLinkUrl("");
@@ -158,7 +165,7 @@ export default function NoteForm() {
   };
 
   const save = async () => {
-    if (saving) return;
+    if (saving || submission.isLocked()) return;
     if (linkUrl.trim() && !isUrl(linkUrl)) {
       setLinkError("That doesn’t look like a link yet.");
       document.getElementById("n-link-url")?.focus();
@@ -184,19 +191,25 @@ export default function NoteForm() {
       deadline: d.deadline || undefined,
       reminder: !!d.deadline && d.reminder,
     };
-    if (editing) {
-      if (!(await updateNote(editing.id, clean))) return;
-    } else if (!(await addNote(clean))) return;
-    toast("Note saved");
-    closeNoteForm();
+    await submission.run(async () => {
+      try {
+        if (editing) {
+          if (!(await updateNote(editing.id, clean))) return false;
+        } else if (!(await addNote(clean))) return false;
+        toast("Note saved");
+        closeNoteForm();
+        return true;
+      } catch {
+        toast("Could not save the note. Your changes are still here—please try again.", "danger");
+        return false;
+      }
+    });
   };
 
   return (
     <Surface
       open={noteForm.open}
-      onClose={() => {
-        if (!saving) closeNoteForm();
-      }}
+      onClose={requestClose}
       origin={noteForm.origin}
       label={editing ? "Edit note" : "New note"}
       width={640}
@@ -207,7 +220,7 @@ export default function NoteForm() {
           <h2 className="text-xl font-semibold">{editing ? "Edit note" : "New note"}</h2>
           <p className="text-[13px] text-muted">Somewhere to apply, a link, a screenshot.</p>
         </div>
-        <IconButton label="Close" onClick={closeNoteForm} disabled={saving} className="bg-fg/5">
+        <IconButton label="Close" onClick={requestClose} disabled={busy} className="bg-fg/5">
           <X className="size-[18px]" />
         </IconButton>
       </div>
@@ -562,13 +575,13 @@ export default function NoteForm() {
       <div className="flex shrink-0 gap-2 border-t border-line px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] md:justify-end md:px-6 md:pb-4">
         <Button
           variant="secondary"
-          onClick={closeNoteForm}
-          disabled={saving}
+          onClick={requestClose}
+          disabled={busy}
           className="flex-1 md:flex-none"
         >
           Cancel
         </Button>
-        <Button onClick={save} disabled={saving} className="flex-1 md:flex-none md:px-6">
+        <Button onClick={save} disabled={busy} className="flex-1 md:flex-none md:px-6">
           Save note
         </Button>
       </div>
