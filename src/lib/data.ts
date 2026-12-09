@@ -1,6 +1,13 @@
 export type Status = "saved" | "applied" | "interview" | "offer" | "rejected" | "noreply";
 export type Platform = "jobstreet" | "linkedin" | "facebook" | "email" | "other";
 export type Setup = "onsite" | "remote" | "hybrid";
+export type OptionalMilestone = "emailConfirmation" | "codeAssessment";
+export type TimelineEvent = Status | OptionalMilestone;
+
+export const OPTIONAL_MILESTONES: { id: OptionalMilestone; label: string }[] = [
+  { id: "emailConfirmation", label: "Email confirmation received" },
+  { id: "codeAssessment", label: "Code assessment" },
+];
 
 export interface Application {
   id: string;
@@ -18,7 +25,7 @@ export interface Application {
   notes: string;
   images: string[];
   followUp?: string;
-  timeline: Partial<Record<Status, string>>;
+  timeline: Partial<Record<TimelineEvent, string>>;
 }
 
 export const STATUS_META: Record<

@@ -8,7 +8,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { DEFAULT_PROGRESS, todayIso, type Application, type Status } from "./data";
+import {
+  DEFAULT_PROGRESS,
+  todayIso,
+  type Application,
+  type OptionalMilestone,
+  type Status,
+} from "./data";
 import { uid, type Note } from "./notes";
 import type { Session } from "@supabase/supabase-js";
 import { database, supabase } from "./supabase";
@@ -69,6 +75,7 @@ interface Store {
   updateApp: (id: string, patch: Partial<Application>) => Promise<boolean>;
   deleteApp: (id: string) => Promise<boolean>;
   setStatus: (id: string, status: Status) => Promise<boolean>;
+  setMilestone: (id: string, milestone: OptionalMilestone, date: string) => Promise<boolean>;
   goal: number;
   setGoal: (n: number) => Promise<boolean>;
   themePref: ThemePref;
@@ -456,6 +463,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             current.ownerId,
           );
           commit({ ...current, apps: current.apps.map((a) => (a.id === id ? saved : a)) });
+          return true;
+        })) === true,
+      setMilestone: async (id, milestone, date) =>
+        (await perform(async (current) => {
+          const item = current.apps.find((app) => app.id === id);
+          if (!item) throw new Error("This application no longer exists.");
+          const timeline = { ...item.timeline };
+          if (date) timeline[milestone] = date;
+          else delete timeline[milestone];
+          const saved = await saveRecord("applications", { ...item, timeline }, current.ownerId);
+          commit({ ...current, apps: current.apps.map((app) => (app.id === id ? saved : app)) });
           return true;
         })) === true,
       setGoal: async (n) =>

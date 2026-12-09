@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent, type React
 import {
   DEFAULT_PROGRESS,
   formatDate,
+  OPTIONAL_MILESTONES,
   PLATFORM_META,
   SETUP_META,
   STATUS_META,
@@ -784,6 +785,37 @@ function StepProgress({
         )}
       </AnimatePresence>
 
+      <section className="rounded-[18px] border border-line p-4">
+        <h3 className="text-sm font-semibold">Optional milestones</h3>
+        <p className="mt-1 text-xs leading-relaxed text-muted">
+          Add a date if this happened during your application. Leave it blank to skip.
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {OPTIONAL_MILESTONES.map((milestone) => (
+            <Field
+              key={milestone.id}
+              label={milestone.label}
+              htmlFor={`f-${milestone.id}`}
+              optional
+            >
+              <DatePicker
+                id={`f-${milestone.id}`}
+                value={d.timeline[milestone.id] ?? ""}
+                max={todayIso()}
+                onChange={(date) =>
+                  setD((current) => {
+                    const timeline = { ...current.timeline };
+                    if (date) timeline[milestone.id] = date;
+                    else delete timeline[milestone.id];
+                    return { ...current, timeline };
+                  })
+                }
+              />
+            </Field>
+          ))}
+        </div>
+      </section>
+
       <Field
         label="Follow-up reminder"
         htmlFor="f-followUp"
@@ -990,6 +1022,16 @@ function StepReview({ d, onEdit }: { d: Draft; onEdit: (s: number) => void }) {
           <ProgressBar value={d.progress} status={d.status} className="h-1.5 flex-1" />
           <span className="text-sm font-semibold tabular-nums">{d.progress}%</span>
         </div>
+        {OPTIONAL_MILESTONES.map(
+          (milestone) =>
+            d.timeline[milestone.id] && (
+              <Row
+                key={milestone.id}
+                label={milestone.label}
+                value={formatDate(d.timeline[milestone.id])}
+              />
+            ),
+        )}
         <Row
           label="Follow-up"
           value={

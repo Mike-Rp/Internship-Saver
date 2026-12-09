@@ -155,6 +155,64 @@ describe("saved workspace", () => {
     });
   });
 
+  it("saves optional milestones without changing status or manual progress", async () => {
+    mocks.load.mockResolvedValue({
+      ...empty("alice"),
+      apps: [{ ...application, id: "one", progress: 45, timeline: { applied: "2026-12-01" } }],
+    });
+    await signIn("alice");
+    await act(async () => {
+      await Promise.all([
+        store.setMilestone("one", "emailConfirmation", "2026-12-02"),
+        store.setMilestone("one", "codeAssessment", "2026-12-03"),
+      ]);
+    });
+    expect(store.apps[0]).toMatchObject({
+      status: "applied",
+      progress: 45,
+      timeline: {
+        applied: "2026-12-01",
+        emailConfirmation: "2026-12-02",
+        codeAssessment: "2026-12-03",
+      },
+    });
+  });
+
+  it("can skip or remove assessment without losing confirmation or status history", async () => {
+    mocks.load.mockResolvedValue({
+      ...empty("alice"),
+      apps: [
+        {
+          ...application,
+          id: "one",
+          timeline: { emailConfirmation: "2026-12-02", codeAssessment: "2026-12-03" },
+        },
+      ],
+    });
+    await signIn("alice");
+    await act(async () => {
+      await store.setMilestone("one", "codeAssessment", "");
+      await store.setStatus("one", "interview");
+    });
+    expect(store.apps[0].timeline.emailConfirmation).toBe("2026-12-02");
+    expect(store.apps[0].timeline.codeAssessment).toBeUndefined();
+    expect(store.apps[0].timeline.interview).toBeTruthy();
+    expect(store.apps[0].status).toBe("interview");
+  });
+
+  it("keeps existing milestone dates when saving fails", async () => {
+    mocks.load.mockResolvedValue({
+      ...empty("alice"),
+      apps: [{ ...application, id: "one", timeline: { codeAssessment: "2026-12-03" } }],
+    });
+    await signIn("alice");
+    mocks.save.mockRejectedValueOnce(new Error("Offline"));
+    await act(async () => {
+      expect(await store.setMilestone("one", "codeAssessment", "")).toBe(false);
+    });
+    expect(store.apps[0].timeline.codeAssessment).toBe("2026-12-03");
+  });
+
   it("keeps a failed workspace load blocked until retry succeeds", async () => {
     mocks.load.mockRejectedValueOnce(new Error("Network error"));
     act(() => mocks.listener?.("SIGNED_IN", session("alice")));

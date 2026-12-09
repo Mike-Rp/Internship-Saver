@@ -22,6 +22,8 @@ export function applicationsCsv(apps: Application[]) {
     "Follow-up",
     "Notes",
     "Rejection reason",
+    "Email confirmation received",
+    "Code assessment",
   ];
   const rows = apps.map((app) => [
     app.company,
@@ -37,6 +39,8 @@ export function applicationsCsv(apps: Application[]) {
     app.followUp,
     app.notes,
     app.rejectionReason,
+    app.timeline.emailConfirmation,
+    app.timeline.codeAssessment,
   ]);
   return "\uFEFF" + [columns, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
 }

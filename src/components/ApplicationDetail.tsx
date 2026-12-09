@@ -1,18 +1,8 @@
-import { AnimatePresence, motion } from "motion/react";
-import {
-  Ban,
-  CalendarClock,
-  Check,
-  Copy,
-  ExternalLink,
-  MapPin,
-  Pencil,
-  Trash,
-  X,
-} from "lucide-react";
+import { Ban, CalendarClock, Copy, ExternalLink, MapPin, Pencil, Trash, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import Lightbox from "./Lightbox";
-import { formatDate, SETUP_META, STATUS_META, type Application, type Status } from "../lib/data";
+import ApplicationTimeline from "./ApplicationTimeline";
+import { formatDate, SETUP_META, STATUS_META, type Application } from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
 import {
   Button,
@@ -22,12 +12,9 @@ import {
   IconButton,
   PlatformBadge,
   ProgressBar,
-  spring,
   StatusPill,
   Surface,
 } from "./ui";
-
-const FLOW: Status[] = ["saved", "applied", "interview", "offer"];
 
 export default function ApplicationDetail() {
   const { detail, closeDetail, apps } = useStore();
@@ -53,12 +40,10 @@ export default function ApplicationDetail() {
 }
 
 function DetailBody({ app }: { app: Application }) {
-  const { closeDetail, setStatus, deleteApp, toast, openForm, updateApp } = useStore();
+  const { closeDetail, setStatus, setMilestone, deleteApp, toast, openForm, updateApp, saving } =
+    useStore();
   const [confirm, setConfirm] = useState(false);
   const [lightbox, setLightbox] = useState<number | null>(null);
-
-  const flowIdx = FLOW.indexOf(app.status);
-  const reached = (s: Status) => !!app.timeline[s] || (flowIdx >= 0 && FLOW.indexOf(s) <= flowIdx);
 
   const copy = async (text: string) => {
     try {
@@ -137,88 +122,17 @@ function DetailBody({ app }: { app: Application }) {
           />
         </div>
 
-        {/* Timeline */}
-        <section className="mt-7">
-          <div className="flex items-baseline justify-between">
-            <h3 className="text-[15px] font-semibold tracking-[-0.01em]">Progress timeline</h3>
-            <span className="text-xs text-muted">Tap a stage to update</span>
-          </div>
-          <ol className="relative mt-3">
-            {[...FLOW, "rejected" as Status].map((s, i, arr) => {
-              const isRej = s === "rejected";
-              const done = isRej ? app.status === "rejected" : reached(s);
-              const current = app.status === s || (s === "applied" && app.status === "noreply");
-              const last = i === arr.length - 1;
-              return (
-                <li key={s} className="relative">
-                  {!last && (
-                    <span
-                      className={cx(
-                        "absolute top-[38px] bottom-[-6px] left-[21px] w-0.5 rounded-full",
-                        done && reached(arr[i + 1]) && !isRej ? STATUS_META[s].bar : "bg-track",
-                      )}
-                    />
-                  )}
-                  <button
-                    onClick={async () => {
-                      if (app.status === s) return;
-                      if (!(await setStatus(app.id, s))) return;
-                      toast(`Moved to ${STATUS_META[s].label}`);
-                    }}
-                    className={cx(
-                      "press flex min-h-[52px] w-full items-center gap-3 rounded-[14px] px-2.5 py-2 text-left hover:bg-fg/[0.04]",
-                      current && "bg-fg/[0.04]",
-                    )}
-                  >
-                    <motion.span
-                      layout
-                      transition={spring}
-                      className={cx(
-                        "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full border-2",
-                        done
-                          ? cx("border-transparent text-white", STATUS_META[s].dot)
-                          : "border-line bg-card",
-                      )}
-                    >
-                      <AnimatePresence>
-                        {done && (
-                          <motion.span
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            exit={{ scale: 0 }}
-                            transition={{ type: "spring", bounce: 0.4, duration: 0.4 }}
-                          >
-                            {isRej ? (
-                              <X className="size-3" strokeWidth={3} />
-                            ) : (
-                              <Check className="size-3" strokeWidth={3} />
-                            )}
-                          </motion.span>
-                        )}
-                      </AnimatePresence>
-                    </motion.span>
-                    <div className="flex-1">
-                      <p className={cx("text-[15px] font-medium", !done && "text-muted")}>
-                        {STATUS_META[s].label}
-                      </p>
-                      {s === "applied" && app.status === "noreply" && (
-                        <p className="text-xs text-muted">No reply yet</p>
-                      )}
-                    </div>
-                    <span className="text-xs text-muted tabular-nums">
-                      {app.timeline[s] ? formatDate(app.timeline[s]) : done ? "—" : ""}
-                    </span>
-                    {current && (
-                      <span className="rounded-full bg-fg px-2 py-0.5 text-[10px] font-semibold text-bg">
-                        Now
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+        <ApplicationTimeline
+          app={app}
+          saving={saving}
+          onStatusChange={async (status) => {
+            if (await setStatus(app.id, status)) toast("Moved to " + STATUS_META[status].label);
+          }}
+          onMilestoneChange={async (milestone, date) => {
+            if (await setMilestone(app.id, milestone, date))
+              toast(date ? "Milestone saved" : "Milestone removed", date ? "success" : "neutral");
+          }}
+        />
 
         {app.status === "rejected" && app.rejectionReason && (
           <section className="mt-6 rounded-[18px] bg-red-500/[0.07] p-4">
