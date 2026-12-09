@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { MotionConfig } from "motion/react";
 import { lazy, Suspense } from "react";
 import { APP_ROUTES, StoreProvider, useStore } from "./lib/store";
 import NoteForm from "./components/NoteForm";
@@ -19,7 +19,6 @@ const Notes = lazy(() => import("./pages/Notes"));
 function Routes() {
   const { route, user, loading, loadError, retryLoad, saving, logout } = useStore();
   const inApp = APP_ROUTES.includes(route);
-  const top = inApp ? "app" : route;
   if (inApp && loadError)
     return (
       <>
@@ -51,27 +50,17 @@ function Routes() {
           </div>
         }
       >
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={top}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22 }}
-          >
-            {route === "landing" && <Landing />}
-            {route === "login" && <Login />}
-            {route === "access" && <Access />}
-            {inApp && user && (
-              <AppShell>
-                {route === "dashboard" && <Dashboard />}
-                {route === "applications" && <Applications />}
-                {route === "notes" && <Notes />}
-                {route === "settings" && <Settings />}
-              </AppShell>
-            )}
-          </motion.div>
-        </AnimatePresence>
+        {route === "landing" && <Landing />}
+        {route === "login" && <Login />}
+        {route === "access" && <Access />}
+        {inApp && user && (
+          <AppShell>
+            {route === "dashboard" && <Dashboard />}
+            {route === "applications" && <Applications />}
+            {route === "notes" && <Notes />}
+            {route === "settings" && <Settings />}
+          </AppShell>
+        )}
       </Suspense>
       {user && (
         <>
