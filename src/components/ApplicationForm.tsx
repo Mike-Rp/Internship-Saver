@@ -27,6 +27,7 @@ import {
 import { isUrl, normalizeUrl } from "../lib/notes";
 import useImagePreviews from "../lib/useImagePreviews";
 import useSubmissionGuard from "../lib/useSubmissionGuard";
+import { SCREENSHOT_ACCEPT, SCREENSHOT_HINT, validateScreenshots } from "../lib/screenshots";
 import DatePicker from "./DatePicker";
 import { useIsMobile, useStore } from "../lib/store";
 import { LinkPreview } from "./NoteForm";
@@ -114,6 +115,7 @@ export default function ApplicationForm() {
   const [dir, setDir] = useState(1);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<string[]>([]);
+  const [imageError, setImageError] = useState("");
   const [dropping, setDropping] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -133,6 +135,7 @@ export default function ApplicationForm() {
     setDir(1);
     setErrors({});
     setSaved(false);
+    setImageError("");
     submission.reset();
     setConfirmDiscard(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -226,7 +229,9 @@ export default function ApplicationForm() {
 
   /* images */
   const addImages = (files: File[]) => {
-    const imgs = files.filter((f) => f.type.startsWith("image/")).map(imagePreview);
+    const { accepted, error } = validateScreenshots(files);
+    setImageError(error);
+    const imgs = accepted.map(imagePreview);
     if (!imgs.length) return;
     setD((x) => ({ ...x, images: [...x.images, ...imgs].slice(0, 8) }));
     setLoading((l) => [...l, ...imgs]);
@@ -237,7 +242,7 @@ export default function ApplicationForm() {
   useEffect(() => {
     if (!form.open || step !== 3) return;
     const onPaste = (e: ClipboardEvent) => {
-      const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+      const files = [...(e.clipboardData?.files ?? [])];
       if (files.length) {
         e.preventDefault();
         addImages(files);
@@ -343,6 +348,7 @@ export default function ApplicationForm() {
                   d={d}
                   set={set}
                   loading={loading}
+                  imageError={imageError}
                   dropping={dropping}
                   setDropping={setDropping}
                   onDrop={onDrop}
@@ -355,7 +361,7 @@ export default function ApplicationForm() {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept={SCREENSHOT_ACCEPT}
             multiple
             hidden
             onChange={(e) => (addImages([...(e.target.files ?? [])]), (e.target.value = ""))}
@@ -836,6 +842,7 @@ function StepDetails({
   d,
   set,
   loading,
+  imageError,
   dropping,
   setDropping,
   onDrop,
@@ -844,6 +851,7 @@ function StepDetails({
   d: Draft;
   set: SetFn;
   loading: string[];
+  imageError: string;
   dropping: boolean;
   setDropping: (v: boolean) => void;
   onDrop: (e: DragEvent) => void;
@@ -861,7 +869,7 @@ function StepDetails({
           className={cx(inputCls(), "h-auto py-2.5 leading-relaxed")}
         />
       </Field>
-      <Field label="Images" optional>
+      <Field label="Images" optional hint={SCREENSHOT_HINT} error={imageError}>
         <button
           type="button"
           onClick={onPick}

@@ -15,6 +15,7 @@ import {
 import { useStore } from "../lib/store";
 import useImagePreviews from "../lib/useImagePreviews";
 import useSubmissionGuard from "../lib/useSubmissionGuard";
+import { SCREENSHOT_ACCEPT, SCREENSHOT_HINT, validateScreenshots } from "../lib/screenshots";
 import DatePicker from "./DatePicker";
 import Lightbox from "./Lightbox";
 import {
@@ -89,6 +90,7 @@ export default function NoteForm() {
   const [linkLabel, setLinkLabel] = useState("");
   const [linkError, setLinkError] = useState<string>();
   const [loading, setLoading] = useState<string[]>([]);
+  const [imageError, setImageError] = useState("");
   const [dropping, setDropping] = useState(false);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -113,31 +115,35 @@ export default function NoteForm() {
     setLinkUrl("");
     setLinkLabel("");
     setLinkError(undefined);
+    setImageError("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteForm.open, noteForm.id]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
 
   const addImages = (files: File[]) => {
-    const imgs = files.filter((f) => f.type.startsWith("image/")).map(imagePreview);
-    if (!imgs.length) return;
+    const { accepted, error } = validateScreenshots(files);
+    setImageError(error);
+    const imgs = accepted.map(imagePreview);
+    if (!imgs.length) return 0;
     setD((x) => ({ ...x, images: [...x.images, ...imgs].slice(0, 12) }));
     // Local previews are instant; the shimmer mimics an upload so the state is visible.
     setLoading((l) => [...l, ...imgs]);
     imgs.forEach((src, i) =>
       setTimeout(() => setLoading((l) => l.filter((x) => x !== src)), 650 + i * 180),
     );
+    return imgs.length;
   };
 
   // Cmd/Ctrl+V anywhere in the form pastes screenshots.
   useEffect(() => {
     if (!noteForm.open) return;
     const onPaste = (e: ClipboardEvent) => {
-      const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+      const files = [...(e.clipboardData?.files ?? [])];
       if (files.length) {
         e.preventDefault();
-        addImages(files);
-        toast(files.length > 1 ? `${files.length} images pasted` : "Image pasted", "neutral");
+        const added = addImages(files);
+        if (added) toast(added > 1 ? `${added} images pasted` : "Image pasted", "neutral");
       }
     };
     document.addEventListener("paste", onPaste);
@@ -437,11 +443,11 @@ export default function NoteForm() {
           </Field>
 
           {/* Images */}
-          <Field label="Screenshots / images" optional>
+          <Field label="Screenshots / images" optional hint={SCREENSHOT_HINT} error={imageError}>
             <input
               ref={fileRef}
               type="file"
-              accept="image/*"
+              accept={SCREENSHOT_ACCEPT}
               multiple
               hidden
               onChange={(e) => (addImages([...(e.target.files ?? [])]), (e.target.value = ""))}

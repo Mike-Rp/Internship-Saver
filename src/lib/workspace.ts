@@ -1,6 +1,7 @@
 import { DEFAULT_PROGRESS, timelineForStatus, type Application } from "./data";
 import type { Note } from "./notes";
 import { database } from "./supabase";
+import { MAX_SCREENSHOT_BYTES, SCREENSHOT_TYPES } from "./screenshots";
 
 export interface Profile {
   id: string;
@@ -54,13 +55,11 @@ async function storeImages(images: string[], ownerId: string) {
       if (!image.startsWith("blob:")) throw new Error("Please reattach this image before saving.");
       const response = await fetch(image);
       const blob = await response.blob();
-      if (
-        !response.ok ||
-        !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(blob.type)
-      ) {
+      if (!response.ok || !SCREENSHOT_TYPES.includes(blob.type)) {
         throw new Error("Choose a PNG, JPEG, WebP, or GIF image.");
       }
-      if (blob.size > 5 * 1024 * 1024) throw new Error("Each screenshot must be 5 MB or smaller.");
+      if (blob.size > MAX_SCREENSHOT_BYTES)
+        throw new Error("Each screenshot must be 5 MB or smaller.");
       const path = `${ownerId}/${crypto.randomUUID()}`;
       const { error } = await bucket().upload(path, blob, {
         contentType: blob.type,

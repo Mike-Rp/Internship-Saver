@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isUrl, normalizeUrl, previewFor, uid, type Note } from "../lib/notes";
 import { originFrom, useStore } from "../lib/store";
 import useSubmissionGuard from "../lib/useSubmissionGuard";
+import { validateScreenshots } from "../lib/screenshots";
 import { LinkPreview } from "../components/NoteForm";
 import { DeadlinePill, NotePlatformBadge, NoteStatusPill } from "../components/NoteBits";
 import {
@@ -324,13 +325,16 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
             if (!e.repeat) void create();
           }}
           onPaste={async (e) => {
-            const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
-            if (!file) return;
+            const files = [...e.clipboardData.files];
+            if (!files.length) return;
             e.preventDefault();
-            if (saving) return;
+            if (saving || submission.isLocked()) return;
+            const { accepted, error } = validateScreenshots(files);
+            if (error) toast(error, "danger");
+            if (!accepted.length) return;
             await submission.run(async () => {
               try {
-                const preview = URL.createObjectURL(file);
+                const previews = accepted.slice(0, 12).map((file) => URL.createObjectURL(file));
                 let id: string | null;
                 try {
                   id = await addNote({
@@ -338,13 +342,13 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
                     platform: "other",
                     body: "",
                     links: [],
-                    images: [preview],
+                    images: previews,
                     reminder: false,
                     status: "toapply",
                     pinned: false,
                   });
                 } finally {
-                  URL.revokeObjectURL(preview);
+                  previews.forEach((preview) => URL.revokeObjectURL(preview));
                 }
                 if (!id) return false;
                 toast("Screenshot saved");
