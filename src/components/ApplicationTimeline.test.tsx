@@ -21,6 +21,31 @@ const app: Application = {
 };
 
 describe("optional application timeline milestones", () => {
+  it("does not check later stages or show their old dates after moving backward", () => {
+    render(
+      <ApplicationTimeline
+        app={{
+          ...app,
+          status: "applied",
+          progress: 30,
+          timeline: {
+            saved: "2026-12-01",
+            applied: "2026-12-02",
+            interview: "2026-12-03",
+            offer: "2026-12-04",
+          },
+        }}
+        saving={false}
+        onStatusChange={vi.fn()}
+        onMilestoneChange={vi.fn()}
+      />,
+    );
+    const interview = screen.getByRole("button", { name: "Interviewing" });
+    const offer = screen.getByRole("button", { name: "Offer" });
+    expect(interview.querySelector("svg")).toBeNull();
+    expect(offer.querySelector("svg")).toBeNull();
+    expect(screen.getByRole("button", { current: "step" }).textContent).toContain("Applied");
+  });
   it("does not infer optional milestones from a later application status", () => {
     render(
       <ApplicationTimeline

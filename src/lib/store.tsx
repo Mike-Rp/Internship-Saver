@@ -11,6 +11,7 @@ import {
 import {
   DEFAULT_PROGRESS,
   todayIso,
+  timelineForStatus,
   type Application,
   type OptionalMilestone,
   type Status,
@@ -330,11 +331,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         (await perform(async (current) => {
           const item = current.apps.find((a) => a.id === id);
           if (!item) throw new Error("This application no longer exists. Refresh your workspace.");
-          const saved = await saveRecord(
-            "applications",
-            { ...item, ...patch, id },
-            current.ownerId,
+          const updated = { ...item, ...patch, id };
+          updated.timeline = timelineForStatus(
+            updated.timeline,
+            updated.status,
+            updated.status !== item.status ? todayIso() : undefined,
           );
+          const saved = await saveRecord("applications", updated, current.ownerId);
           commit({ ...current, apps: current.apps.map((a) => (a.id === id ? saved : a)) });
           return true;
         })) === true
@@ -458,7 +461,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ...item,
               status,
               progress: DEFAULT_PROGRESS[status],
-              timeline: { ...item.timeline, [status]: item.timeline[status] ?? todayIso() },
+              timeline: timelineForStatus(item.timeline, status, todayIso()),
             },
             current.ownerId,
           );

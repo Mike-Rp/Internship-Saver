@@ -86,6 +86,24 @@ export const DEFAULT_PROGRESS: Record<Status, number> = {
   rejected: 100,
 };
 
+/** Moving backward resets later status stages; optional milestones are independent. */
+export function timelineForStatus(
+  timeline: Application["timeline"],
+  status: Status,
+  date?: string,
+): Application["timeline"] {
+  const next = { ...timeline };
+  const flow: Status[] = ["saved", "applied", "interview", "offer"];
+  const index = flow.indexOf(status === "noreply" ? "applied" : status);
+  if (index >= 0) {
+    for (const stage of flow.slice(index + 1)) delete next[stage];
+    delete next.rejected;
+  }
+  if (status !== "noreply") delete next.noreply;
+  if (date) next[status] ??= date;
+  return next;
+}
+
 export const PLATFORM_META: Record<Platform, { label: string }> = {
   jobstreet: { label: "JobStreet" },
   linkedin: { label: "LinkedIn" },

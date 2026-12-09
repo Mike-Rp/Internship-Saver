@@ -155,6 +155,86 @@ describe("saved workspace", () => {
     });
   });
 
+  it("resets later stages when moving from Interviewing back to Applied", async () => {
+    mocks.load.mockResolvedValue({
+      ...empty("alice"),
+      apps: [
+        {
+          ...application,
+          id: "one",
+          status: "interview",
+          progress: 60,
+          timeline: {
+            saved: "2026-12-01",
+            applied: "2026-12-02",
+            interview: "2026-12-03",
+            codeAssessment: "2026-12-02",
+          },
+        },
+      ],
+    });
+    await signIn("alice");
+    await act(async () => {
+      await store.setStatus("one", "applied");
+    });
+    expect(store.apps[0]).toMatchObject({
+      status: "applied",
+      progress: 30,
+      timeline: { saved: "2026-12-01", applied: "2026-12-02", codeAssessment: "2026-12-02" },
+    });
+    expect(store.apps[0].timeline.interview).toBeUndefined();
+    expect(mocks.save.mock.calls[0][1].timeline.interview).toBeUndefined();
+  });
+
+  it("applies the same rollback when editing an application", async () => {
+    mocks.load.mockResolvedValue({
+      ...empty("alice"),
+      apps: [
+        {
+          ...application,
+          id: "one",
+          status: "offer",
+          timeline: {
+            applied: "2026-12-01",
+            interview: "2026-12-02",
+            offer: "2026-12-03",
+            emailConfirmation: "2026-12-01",
+          },
+        },
+      ],
+    });
+    await signIn("alice");
+    await act(async () => {
+      await store.updateApp("one", { status: "applied", progress: 30 });
+    });
+    expect(store.apps[0].timeline).toEqual({
+      applied: "2026-12-01",
+      emailConfirmation: "2026-12-01",
+    });
+  });
+
+  it("restores the next stage only when it is explicitly selected again", async () => {
+    mocks.load.mockResolvedValue({
+      ...empty("alice"),
+      apps: [
+        {
+          ...application,
+          id: "one",
+          status: "interview",
+          timeline: { applied: "2026-12-01", interview: "2026-12-02" },
+        },
+      ],
+    });
+    await signIn("alice");
+    await act(async () => {
+      await store.setStatus("one", "applied");
+      await store.setStatus("one", "interview");
+    });
+    expect(store.apps[0].status).toBe("interview");
+    expect(store.apps[0].timeline.interview).toBeTruthy();
+    expect(store.apps[0].timeline.interview).not.toBe("2026-12-02");
+  });
+
   it("saves optional milestones without changing status or manual progress", async () => {
     mocks.load.mockResolvedValue({
       ...empty("alice"),

@@ -1,4 +1,4 @@
-import type { Application } from "./data";
+import { timelineForStatus, type Application } from "./data";
 import type { Note } from "./notes";
 import { database } from "./supabase";
 
@@ -90,6 +90,10 @@ async function rows<T extends Application | Note>(
     if (error) throw error;
     for (const row of data) {
       const item = { ...row.data, id: row.id } as T;
+      if (table === "applications") {
+        const app = item as Application;
+        app.timeline = timelineForStatus(app.timeline, app.status);
+      }
       item.images = await displayImages(item.images ?? [], ownerId);
       records.push(item);
     }

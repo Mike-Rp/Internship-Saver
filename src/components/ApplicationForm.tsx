@@ -19,6 +19,7 @@ import {
   SETUP_META,
   STATUS_META,
   todayIso,
+  timelineForStatus,
   type Application,
   type Platform,
   type Setup,
@@ -179,10 +180,11 @@ export default function ApplicationForm() {
       link: d.platform === "email" || !d.link?.trim() ? undefined : normalizeUrl(d.link),
       rejectionReason: d.status === "rejected" ? d.rejectionReason : undefined,
       followUp: d.followUp || undefined,
-      timeline: {
-        ...d.timeline,
-        [d.status]: d.timeline[d.status] ?? (d.status === "applied" ? d.dateApplied : todayIso()),
-      },
+      timeline: timelineForStatus(
+        d.timeline,
+        d.status,
+        d.status === "applied" ? d.dateApplied : todayIso(),
+      ),
     };
     if (editing) {
       if (!(await updateApp(editing.id, clean))) return;
@@ -698,7 +700,14 @@ function StepProgress({
                 key={s}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setD((x) => ({ ...x, status: s, progress: DEFAULT_PROGRESS[s] }))}
+                onClick={() =>
+                  setD((x) => ({
+                    ...x,
+                    status: s,
+                    progress: DEFAULT_PROGRESS[s],
+                    timeline: timelineForStatus(x.timeline, s),
+                  }))
+                }
                 className={cx(
                   "press flex h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium",
                   active

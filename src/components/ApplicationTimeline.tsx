@@ -4,6 +4,7 @@ import {
   OPTIONAL_MILESTONES,
   STATUS_META,
   todayIso,
+  timelineForStatus,
   type Application,
   type OptionalMilestone,
   type Status,
@@ -36,11 +37,16 @@ export default function ApplicationTimeline({
   onStatusChange,
   onMilestoneChange,
 }: Props) {
+  const timeline = timelineForStatus(app.timeline, app.status);
   const reached = (event: TimelineEvent) => {
-    if (event === "emailConfirmation" || event === "codeAssessment") return !!app.timeline[event];
+    if (event === "emailConfirmation" || event === "codeAssessment") return !!timeline[event];
     if (event === "rejected") return app.status === "rejected";
     const index = STATUS_FLOW.indexOf(event);
-    return !!app.timeline[event] || (index >= 0 && STATUS_FLOW.indexOf(app.status) >= index);
+    return (
+      !!timeline[event] ||
+      (index >= 0 &&
+        STATUS_FLOW.indexOf(app.status === "noreply" ? "applied" : app.status) >= index)
+    );
   };
 
   return (
@@ -96,7 +102,7 @@ export default function ApplicationTimeline({
                     <div className="mt-2 max-w-[230px]">
                       <DatePicker
                         id={fieldId}
-                        value={app.timeline[optional.id] ?? ""}
+                        value={timeline[optional.id] ?? ""}
                         max={todayIso()}
                         disabled={saving}
                         onChange={(date) => onMilestoneChange(optional.id, date)}
@@ -113,6 +119,7 @@ export default function ApplicationTimeline({
               {line}
               <button
                 type="button"
+                aria-current={isCurrent ? "step" : undefined}
                 disabled={saving}
                 onClick={() => {
                   if (app.status !== status) onStatusChange(status);
@@ -146,7 +153,7 @@ export default function ApplicationTimeline({
                   )}
                 </span>
                 <span className="shrink-0 text-xs text-muted tabular-nums">
-                  {app.timeline[status] ? formatDate(app.timeline[status]) : done ? "—" : ""}
+                  {timeline[status] ? formatDate(timeline[status]) : done ? "—" : ""}
                 </span>
                 {isCurrent && (
                   <span className="rounded-full bg-fg px-2 py-0.5 text-[10px] font-semibold text-bg">
