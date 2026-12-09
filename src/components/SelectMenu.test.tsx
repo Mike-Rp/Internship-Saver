@@ -1,0 +1,78 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import SelectMenu from "./SelectMenu";
+
+afterEach(cleanup);
+function setup() {
+  const onChange = vi.fn();
+  render(
+    <>
+      <SelectMenu
+        label="Filter by status"
+        value="all"
+        onChange={onChange}
+        options={[
+          { value: "all", label: "All statuses", count: 3 },
+          { value: "applied", label: "Applied", count: 2 },
+          { value: "codeAssessment", label: "Code assessment", count: 1 },
+        ]}
+      />
+      <button>Outside</button>
+    </>,
+  );
+  const trigger = screen.getByRole("combobox");
+  return { trigger, onChange };
+}
+
+describe("themed select menu", () => {
+  it("opens an accessible menu with the selected option and counts", () => {
+    const { trigger } = setup();
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("listbox", { name: "Filter by status" })).toBeTruthy();
+    expect(screen.getByRole("option", { selected: true }).textContent).toContain("All statuses");
+    expect(screen.getByRole("option", { name: /^Code assessment/ }).textContent).toContain("1");
+  });
+
+  it("selects a status, closes the menu, and restores trigger focus", () => {
+    const { trigger, onChange } = setup();
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("option", { name: /^Code assessment/ }));
+    expect(onChange).toHaveBeenCalledWith("codeAssessment");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("supports arrows, End, and Enter without changing selection before confirmation", () => {
+    const { trigger, onChange } = setup();
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(trigger, { key: "End" });
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("codeAssessment");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("supports typing a status name", () => {
+    const { trigger, onChange } = setup();
+    fireEvent.keyDown(trigger, { key: "c" });
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("codeAssessment");
+  });
+
+  it("dismisses on Escape, Tab, and outside clicks without changing the selected filter", () => {
+    const { trigger, onChange } = setup();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: "Tab" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Outside" }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

@@ -1,15 +1,15 @@
 import { AnimatePresence, motion, useDragControls } from "motion/react";
-import { ChevronDown, GripVertical, Kanban, List, Plus, Search, X } from "lucide-react";
+import { GripVertical, Kanban, List, Plus, Search, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { formatDate, STAGES, STATUS_META, type Application, type Status } from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
 import AppRow from "../components/AppRow";
+import SelectMenu from "../components/SelectMenu";
 import {
   Button,
   CompanyLogo,
   cx,
   EmptyIllustration,
-  inputCls,
   PlatformIcon,
   ProgressBar,
   Segmented,
@@ -81,27 +81,17 @@ export default function Applications() {
             )}
           </AnimatePresence>
         </div>
-        <div className="relative min-w-0">
-          <label htmlFor="application-status-filter" className="sr-only">
-            Filter by status
-          </label>
-          <select
-            id="application-status-filter"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value as Filter)}
-            className={cx(inputCls(), "press w-full appearance-none pr-10")}
-          >
-            {FILTERS.map((status) => (
-              <option key={status} value={status}>
-                {status === "all" ? "All statuses" : STATUS_META[status].label} ({count(status)})
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden
-            className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
-          />
-        </div>
+        <SelectMenu
+          label="Filter by status"
+          value={filter}
+          onChange={setFilter}
+          options={FILTERS.map((status) => ({
+            value: status,
+            label: status === "all" ? "All statuses" : STATUS_META[status].label,
+            count: count(status),
+            dotClass: status === "all" ? "bg-fg/50" : STATUS_META[status].dot,
+          }))}
+        />
         <Segmented
           value={view}
           onChange={setView}

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useDragControls, type Transition } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { Briefcase, Check, Globe, Link, Mail, Moon, Sun, X, Bookmark, Info } from 'lucide-react'
-import { useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SVGProps } from 'react'
+import { useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SVGProps } from 'react'
 import { PLATFORM_META, STATUS_META, type Platform, type Status } from '../lib/data'
 import { previewFor, type NotePlatform } from '../lib/notes'
 import { useIsMobile, useStore, type Origin } from '../lib/store'
@@ -29,7 +29,7 @@ export function Button({
   className,
   children,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' | 'lg' }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' | 'lg'; ref?: Ref<HTMLButtonElement> }) {
   return (
     <button
       {...rest}
