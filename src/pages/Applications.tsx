@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useDragControls } from "motion/react";
-import { GripVertical, Kanban, List, Plus, Search, X } from "lucide-react";
+import { ChevronDown, GripVertical, Kanban, List, Plus, Search, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { formatDate, STATUS_META, type Application, type Status } from "../lib/data";
+import { formatDate, STAGES, STATUS_META, type Application, type Status } from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
 import AppRow from "../components/AppRow";
 import {
@@ -9,6 +9,7 @@ import {
   CompanyLogo,
   cx,
   EmptyIllustration,
+  inputCls,
   PlatformIcon,
   ProgressBar,
   Segmented,
@@ -17,8 +18,7 @@ import {
 } from "../components/ui";
 
 type Filter = "all" | Status;
-const FILTERS: Filter[] = ["all", "saved", "applied", "interview", "offer", "rejected", "noreply"];
-const COLUMNS: Status[] = ["saved", "applied", "interview", "offer", "rejected", "noreply"];
+const FILTERS: Filter[] = ["all", ...STAGES];
 
 export default function Applications() {
   const { apps, openForm } = useStore();
@@ -54,8 +54,8 @@ export default function Applications() {
         </Button>
       </div>
 
-      <div className="mt-6 flex flex-col gap-3 md:flex-row md:items-center">
-        <div className="relative flex-1">
+      <div className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_300px_220px]">
+        <div className="relative min-w-0 sm:col-span-2 xl:col-span-1">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
           <input
             value={q}
@@ -81,54 +81,37 @@ export default function Applications() {
             )}
           </AnimatePresence>
         </div>
+        <div className="relative min-w-0">
+          <label htmlFor="application-status-filter" className="sr-only">
+            Filter by status
+          </label>
+          <select
+            id="application-status-filter"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value as Filter)}
+            className={cx(inputCls(), "press w-full appearance-none pr-10")}
+          >
+            {FILTERS.map((status) => (
+              <option key={status} value={status}>
+                {status === "all" ? "All statuses" : STATUS_META[status].label} ({count(status)})
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            aria-hidden
+            className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+          />
+        </div>
         <Segmented
           value={view}
           onChange={setView}
-          className="md:w-[220px]"
+          className="sm:w-[220px]"
           options={[
             { value: "list", label: "List", icon: <List className="size-4" /> },
             { value: "board", label: "Board", icon: <Kanban className="size-4" /> },
           ]}
         />
       </div>
-
-      {view === "list" && (
-        <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
-          {FILTERS.map((f) => {
-            const active = filter === f;
-            return (
-              <button
-                key={f}
-                onClick={() => setFilter(f)}
-                aria-pressed={active}
-                className={cx(
-                  "press relative flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium",
-                  active
-                    ? "border-transparent text-bg"
-                    : "border-line bg-card text-muted hover:text-fg",
-                )}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="chip"
-                    transition={spring}
-                    className="absolute inset-0 rounded-full bg-fg"
-                  />
-                )}
-                <span className="relative">{f === "all" ? "All" : STATUS_META[f].short}</span>
-                <span
-                  className={cx(
-                    "relative text-xs tabular-nums",
-                    active ? "text-bg/70" : "text-muted/80",
-                  )}
-                >
-                  {count(f)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       <AnimatePresence mode="wait" initial={false}>
         {view === "list" ? (
@@ -141,7 +124,7 @@ export default function Applications() {
           >
             {filtered.length ? (
               <div className="card mt-4 p-2 md:p-3">
-                <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)_auto] gap-x-4 px-3 pt-1 pb-2 text-xs font-medium text-muted md:grid">
+                <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(124px,1fr)_auto] gap-x-4 px-3 pt-1 pb-2 text-xs font-medium text-muted md:grid">
                   <span>Company</span>
                   <span>Platform</span>
                   <span>Applied</span>
@@ -175,7 +158,7 @@ export default function Applications() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
           >
-            <Board apps={searched} />
+            <Board apps={filtered} filter={filter} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -216,7 +199,7 @@ function Empty({ filter, query, onReset }: { filter: Filter; query: string; onRe
   );
 }
 
-function Board({ apps }: { apps: Application[] }) {
+function Board({ apps, filter }: { apps: Application[]; filter: Filter }) {
   const { setStatus, toast } = useStore();
   const [over, setOver] = useState<Status | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -231,7 +214,7 @@ function Board({ apps }: { apps: Application[] }) {
 
   return (
     <div className="no-scrollbar -mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 md:mx-0 md:px-0">
-      {COLUMNS.map((s) => {
+      {(filter === "all" ? STAGES : [filter]).map((s) => {
         const items = apps.filter((a) => a.status === s);
         return (
           <div

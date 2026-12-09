@@ -1,4 +1,4 @@
-import { timelineForStatus, type Application } from "./data";
+import { DEFAULT_PROGRESS, timelineForStatus, type Application } from "./data";
 import type { Note } from "./notes";
 import { database } from "./supabase";
 
@@ -92,6 +92,18 @@ async function rows<T extends Application | Note>(
       const item = { ...row.data, id: row.id } as T;
       if (table === "applications") {
         const app = item as Application;
+        // Preserve records created when these stages were optional dated milestones.
+        if (["saved", "applied", "noreply"].includes(app.status)) {
+          const stage = app.timeline?.codeAssessment
+            ? "codeAssessment"
+            : app.timeline?.emailConfirmation
+              ? "emailConfirmation"
+              : null;
+          if (stage) {
+            app.status = stage;
+            app.progress = Math.max(app.progress, DEFAULT_PROGRESS[stage]);
+          }
+        }
         app.timeline = timelineForStatus(app.timeline, app.status);
       }
       item.images = await displayImages(item.images ?? [], ownerId);

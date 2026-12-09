@@ -180,9 +180,10 @@ describe("saved workspace", () => {
     expect(store.apps[0]).toMatchObject({
       status: "applied",
       progress: 30,
-      timeline: { saved: "2026-12-01", applied: "2026-12-02", codeAssessment: "2026-12-02" },
+      timeline: { saved: "2026-12-01", applied: "2026-12-02" },
     });
     expect(store.apps[0].timeline.interview).toBeUndefined();
+    expect(store.apps[0].timeline.codeAssessment).toBeUndefined();
     expect(mocks.save.mock.calls[0][1].timeline.interview).toBeUndefined();
   });
 
@@ -207,10 +208,7 @@ describe("saved workspace", () => {
     await act(async () => {
       await store.updateApp("one", { status: "applied", progress: 30 });
     });
-    expect(store.apps[0].timeline).toEqual({
-      applied: "2026-12-01",
-      emailConfirmation: "2026-12-01",
-    });
+    expect(store.apps[0].timeline).toEqual({ applied: "2026-12-01" });
   });
 
   it("restores the next stage only when it is explicitly selected again", async () => {
@@ -235,61 +233,57 @@ describe("saved workspace", () => {
     expect(store.apps[0].timeline.interview).not.toBe("2026-12-02");
   });
 
-  it("saves optional milestones without changing status or manual progress", async () => {
+  it("saves confirmation and assessment as real statuses with suggested progress", async () => {
     mocks.load.mockResolvedValue({
       ...empty("alice"),
-      apps: [{ ...application, id: "one", progress: 45, timeline: { applied: "2026-12-01" } }],
+      apps: [{ ...application, id: "one", timeline: { applied: "2026-12-01" } }],
     });
     await signIn("alice");
     await act(async () => {
-      await Promise.all([
-        store.setMilestone("one", "emailConfirmation", "2026-12-02"),
-        store.setMilestone("one", "codeAssessment", "2026-12-03"),
-      ]);
+      await store.setStatus("one", "emailConfirmation");
     });
-    expect(store.apps[0]).toMatchObject({
-      status: "applied",
-      progress: 45,
-      timeline: {
-        applied: "2026-12-01",
-        emailConfirmation: "2026-12-02",
-        codeAssessment: "2026-12-03",
-      },
+    expect(store.apps[0]).toMatchObject({ status: "emailConfirmation", progress: 40 });
+    expect(store.apps[0].timeline.emailConfirmation).toBeTruthy();
+    await act(async () => {
+      await store.setStatus("one", "codeAssessment");
     });
+    expect(store.apps[0]).toMatchObject({ status: "codeAssessment", progress: 50 });
+    expect(store.apps[0].timeline.emailConfirmation).toBeTruthy();
+    expect(store.apps[0].timeline.codeAssessment).toBeTruthy();
   });
 
-  it("can skip or remove assessment without losing confirmation or status history", async () => {
+  it("allows skipping confirmation and assessment when moving directly to Interviewing", async () => {
+    mocks.load.mockResolvedValue({
+      ...empty("alice"),
+      apps: [{ ...application, id: "one", timeline: { applied: "2026-12-01" } }],
+    });
+    await signIn("alice");
+    await act(async () => {
+      await store.setStatus("one", "interview");
+    });
+    expect(store.apps[0].timeline.emailConfirmation).toBeUndefined();
+    expect(store.apps[0].timeline.codeAssessment).toBeUndefined();
+    expect(store.apps[0].status).toBe("interview");
+  });
+
+  it("keeps the existing assessment status and date when saving fails", async () => {
     mocks.load.mockResolvedValue({
       ...empty("alice"),
       apps: [
         {
           ...application,
           id: "one",
-          timeline: { emailConfirmation: "2026-12-02", codeAssessment: "2026-12-03" },
+          status: "codeAssessment",
+          timeline: { codeAssessment: "2026-12-03" },
         },
       ],
     });
     await signIn("alice");
-    await act(async () => {
-      await store.setMilestone("one", "codeAssessment", "");
-      await store.setStatus("one", "interview");
-    });
-    expect(store.apps[0].timeline.emailConfirmation).toBe("2026-12-02");
-    expect(store.apps[0].timeline.codeAssessment).toBeUndefined();
-    expect(store.apps[0].timeline.interview).toBeTruthy();
-    expect(store.apps[0].status).toBe("interview");
-  });
-
-  it("keeps existing milestone dates when saving fails", async () => {
-    mocks.load.mockResolvedValue({
-      ...empty("alice"),
-      apps: [{ ...application, id: "one", timeline: { codeAssessment: "2026-12-03" } }],
-    });
-    await signIn("alice");
     mocks.save.mockRejectedValueOnce(new Error("Offline"));
     await act(async () => {
-      expect(await store.setMilestone("one", "codeAssessment", "")).toBe(false);
+      expect(await store.setStatus("one", "applied")).toBe(false);
     });
+    expect(store.apps[0].status).toBe("codeAssessment");
     expect(store.apps[0].timeline.codeAssessment).toBe("2026-12-03");
   });
 

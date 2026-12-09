@@ -67,7 +67,7 @@ export default function Dashboard() {
     ).length;
     const offers = apps.filter((a) => a.status === "offer").length;
     const responded = applied.filter((a) =>
-      ["interview", "offer", "rejected"].includes(a.status),
+      ["emailConfirmation", "codeAssessment", "interview", "offer", "rejected"].includes(a.status),
     ).length;
     return {
       total: apps.length,

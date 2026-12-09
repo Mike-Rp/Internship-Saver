@@ -126,4 +126,40 @@ describe("Supabase repository", () => {
     expect(workspace.apps).toHaveLength(501);
     expect(workspace.apps.at(-1)?.id).toBe("last");
   });
+
+  it("preserves dated legacy milestones by loading their latest recorded stage", async () => {
+    mocks.from.mockImplementation((table: string) => {
+      if (table === "profiles")
+        return query({
+          data: { id: "alice", name: "Alice", goal: 20, dismissed: [] },
+          error: null,
+        });
+      if (table === "notes") return query({ data: [], error: null });
+      return query({
+        data: [
+          {
+            id: "one",
+            data: {
+              ...item,
+              status: "applied",
+              progress: 30,
+              timeline: {
+                applied: "2026-12-01",
+                emailConfirmation: "2026-12-02",
+                codeAssessment: "2026-12-03",
+              },
+            },
+          },
+        ],
+        error: null,
+      });
+    });
+    const workspace = await loadWorkspace("alice");
+    expect(workspace.apps[0]).toMatchObject({ status: "codeAssessment", progress: 50 });
+    expect(workspace.apps[0].timeline).toEqual({
+      applied: "2026-12-01",
+      emailConfirmation: "2026-12-02",
+      codeAssessment: "2026-12-03",
+    });
+  });
 });

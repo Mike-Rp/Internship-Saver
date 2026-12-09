@@ -40,8 +40,7 @@ export default function ApplicationDetail() {
 }
 
 function DetailBody({ app }: { app: Application }) {
-  const { closeDetail, setStatus, setMilestone, deleteApp, toast, openForm, updateApp, saving } =
-    useStore();
+  const { closeDetail, setStatus, deleteApp, toast, openForm, updateApp, saving } = useStore();
   const [confirm, setConfirm] = useState(false);
   const [lightbox, setLightbox] = useState<number | null>(null);
 
@@ -127,10 +126,6 @@ function DetailBody({ app }: { app: Application }) {
           saving={saving}
           onStatusChange={async (status) => {
             if (await setStatus(app.id, status)) toast("Moved to " + STATUS_META[status].label);
-          }}
-          onMilestoneChange={async (milestone, date) => {
-            if (await setMilestone(app.id, milestone, date))
-              toast(date ? "Milestone saved" : "Milestone removed", date ? "success" : "neutral");
           }}
         />
 

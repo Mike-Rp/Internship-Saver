@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Application, Status } from "../lib/data";
+import Applications from "./Applications";
+
+const mocks = vi.hoisted(() => ({ apps: [] as Application[] }));
+vi.mock("../lib/store", () => ({
+  useStore: () => ({
+    apps: mocks.apps,
+    openForm: vi.fn(),
+    openDetail: vi.fn(),
+    setStatus: vi.fn(),
+    toast: vi.fn(),
+  }),
+  useIsMobile: () => false,
+  originFrom: () => undefined,
+}));
+
+function application(id: string, company: string, status: Status): Application {
+  return {
+    id,
+    company,
+    role: "Intern",
+    setup: "remote",
+    location: "",
+    platform: "other",
+    dateApplied: "2026-12-01",
+    status,
+    progress: 30,
+    notes: "",
+    images: [],
+    timeline: {},
+  };
+}
+beforeEach(() => {
+  window.matchMedia = vi
+    .fn()
+    .mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  mocks.apps = [
+    application("one", "Alpha Assessment", "codeAssessment"),
+    application("two", "Beta Confirmation", "emailConfirmation"),
+    application("three", "Gamma Applied", "applied"),
+  ];
+  render(<Applications />);
+});
+afterEach(cleanup);
+
+describe("application status dropdown", () => {
+  it("replaces the status chips with one dropdown containing the new statuses and counts", () => {
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+    expect(screen.getByRole("option", { name: "All statuses (3)" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Code assessment (1)" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Email confirmation received (1)" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^All 3$/ })).toBeNull();
+  });
+
+  it("filters the application list by the assessment status", async () => {
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter by status" }), {
+      target: { value: "codeAssessment" },
+    });
+    await waitFor(() => expect(screen.queryByText("Beta Confirmation")).toBeNull());
+    expect(screen.getByText("Alpha Assessment")).toBeTruthy();
+    expect(screen.queryByText("Gamma Applied")).toBeNull();
+  });
+
+  it("combines search with confirmation status filtering", async () => {
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "emailConfirmation" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), {
+      target: { value: "Beta" },
+    });
+    expect(screen.getByRole("option", { name: "All statuses (1)" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Code assessment (0)" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Alpha Assessment")).toBeNull());
+    expect(screen.getByText("Beta Confirmation")).toBeTruthy();
+  });
+
+  it("keeps the selected status filter when switching to board view", async () => {
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "codeAssessment" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Board" }));
+    await waitFor(() => expect(screen.getByText("Code assessment")).toBeTruthy());
+    expect(screen.getByRole("combobox")).toHaveProperty("value", "codeAssessment");
+    expect(screen.getByText("Alpha Assessment")).toBeTruthy();
+    expect(screen.queryByText("Beta Confirmation")).toBeNull();
+  });
+});

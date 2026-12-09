@@ -1,13 +1,15 @@
-export type Status = "saved" | "applied" | "interview" | "offer" | "rejected" | "noreply";
+export type Status =
+  | "saved"
+  | "applied"
+  | "emailConfirmation"
+  | "codeAssessment"
+  | "interview"
+  | "offer"
+  | "rejected"
+  | "noreply";
 export type Platform = "jobstreet" | "linkedin" | "facebook" | "email" | "other";
 export type Setup = "onsite" | "remote" | "hybrid";
-export type OptionalMilestone = "emailConfirmation" | "codeAssessment";
-export type TimelineEvent = Status | OptionalMilestone;
-
-export const OPTIONAL_MILESTONES: { id: OptionalMilestone; label: string }[] = [
-  { id: "emailConfirmation", label: "Email confirmation received" },
-  { id: "codeAssessment", label: "Code assessment" },
-];
+export type TimelineEvent = Status;
 
 export interface Application {
   id: string;
@@ -46,6 +48,20 @@ export const STATUS_META: Record<
     dot: "bg-blue-500",
     bar: "bg-blue-500",
   },
+  emailConfirmation: {
+    label: "Email confirmation received",
+    short: "Email confirmed",
+    pill: "bg-neutral-500/10 text-neutral-700 dark:text-neutral-300",
+    dot: "bg-neutral-500",
+    bar: "bg-neutral-500",
+  },
+  codeAssessment: {
+    label: "Code assessment",
+    short: "Assessment",
+    pill: "bg-accent-soft text-[#B94A22] dark:text-[#F4936F]",
+    dot: "bg-accent",
+    bar: "bg-accent",
+  },
   interview: {
     label: "Interviewing",
     short: "Interview",
@@ -76,27 +92,36 @@ export const STATUS_META: Record<
   },
 };
 
-export const STAGES: Status[] = ["saved", "applied", "interview", "offer", "rejected", "noreply"];
+export const STATUS_FLOW: Status[] = [
+  "saved",
+  "applied",
+  "emailConfirmation",
+  "codeAssessment",
+  "interview",
+  "offer",
+];
+export const STAGES: Status[] = [...STATUS_FLOW, "rejected", "noreply"];
 export const DEFAULT_PROGRESS: Record<Status, number> = {
   saved: 10,
   applied: 30,
+  emailConfirmation: 40,
+  codeAssessment: 50,
   noreply: 30,
   interview: 60,
   offer: 100,
   rejected: 100,
 };
 
-/** Moving backward resets later status stages; optional milestones are independent. */
+/** Moving backward resets later status stages. Intermediate stages may be skipped. */
 export function timelineForStatus(
   timeline: Application["timeline"],
   status: Status,
   date?: string,
 ): Application["timeline"] {
   const next = { ...timeline };
-  const flow: Status[] = ["saved", "applied", "interview", "offer"];
-  const index = flow.indexOf(status === "noreply" ? "applied" : status);
+  const index = STATUS_FLOW.indexOf(status === "noreply" ? "applied" : status);
   if (index >= 0) {
-    for (const stage of flow.slice(index + 1)) delete next[stage];
+    for (const stage of STATUS_FLOW.slice(index + 1)) delete next[stage];
     delete next.rejected;
   }
   if (status !== "noreply") delete next.noreply;

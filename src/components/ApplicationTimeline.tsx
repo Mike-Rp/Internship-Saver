@@ -1,45 +1,27 @@
-import { Check, Code2, MailCheck, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import {
   formatDate,
-  OPTIONAL_MILESTONES,
   STATUS_META,
-  todayIso,
+  STATUS_FLOW,
   timelineForStatus,
   type Application,
-  type OptionalMilestone,
   type Status,
-  type TimelineEvent,
 } from "../lib/data";
-import DatePicker from "./DatePicker";
 import { cx } from "./ui";
 
-const STATUS_FLOW: Status[] = ["saved", "applied", "interview", "offer"];
-const EVENTS: TimelineEvent[] = [
-  "saved",
-  "applied",
-  "emailConfirmation",
-  "codeAssessment",
-  "interview",
-  "offer",
-  "rejected",
-];
+const EVENTS: Status[] = [...STATUS_FLOW, "rejected"];
 
 interface Props {
   app: Application;
   saving: boolean;
   onStatusChange: (status: Status) => void;
-  onMilestoneChange: (milestone: OptionalMilestone, date: string) => void;
 }
 
-export default function ApplicationTimeline({
-  app,
-  saving,
-  onStatusChange,
-  onMilestoneChange,
-}: Props) {
+export default function ApplicationTimeline({ app, saving, onStatusChange }: Props) {
   const timeline = timelineForStatus(app.timeline, app.status);
-  const reached = (event: TimelineEvent) => {
-    if (event === "emailConfirmation" || event === "codeAssessment") return !!timeline[event];
+  const reached = (event: Status) => {
+    if (event === "emailConfirmation" || event === "codeAssessment")
+      return app.status === event || !!timeline[event];
     if (event === "rejected") return app.status === "rejected";
     const index = STATUS_FLOW.indexOf(event);
     return (
@@ -53,11 +35,10 @@ export default function ApplicationTimeline({
     <section className="mt-7">
       <h3 className="text-[15px] font-semibold tracking-[-0.01em]">Progress timeline</h3>
       <p className="mt-1 text-xs leading-relaxed text-muted">
-        Tap a stage to update your status. Add dates for optional milestones when they happen.
+        Tap a stage to update your status. You can skip stages that do not apply.
       </p>
       <ol className="relative mt-3">
         {EVENTS.map((event, index) => {
-          const optional = OPTIONAL_MILESTONES.find((milestone) => milestone.id === event);
           const done = reached(event);
           const isCurrent =
             app.status === event || (event === "applied" && app.status === "noreply");
@@ -70,49 +51,6 @@ export default function ApplicationTimeline({
               )}
             />
           );
-          if (optional) {
-            const Icon = optional.id === "codeAssessment" ? Code2 : MailCheck;
-            const fieldId = `milestone-${app.id}-${optional.id}`;
-            return (
-              <li key={event} className="relative">
-                {line}
-                <div className="flex items-start gap-3 px-2.5 py-3">
-                  <span
-                    className={cx(
-                      "relative z-10 mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2",
-                      done
-                        ? "border-accent/20 bg-accent-soft text-accent"
-                        : "border-dashed border-line bg-card text-muted",
-                    )}
-                  >
-                    <Icon aria-hidden className="size-3.5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <label
-                        htmlFor={fieldId}
-                        className={cx("text-sm font-medium", !done && "text-muted")}
-                      >
-                        {optional.label}
-                      </label>
-                      <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-medium text-muted">
-                        Optional
-                      </span>
-                    </div>
-                    <div className="mt-2 max-w-[230px]">
-                      <DatePicker
-                        id={fieldId}
-                        value={timeline[optional.id] ?? ""}
-                        max={todayIso()}
-                        disabled={saving}
-                        onChange={(date) => onMilestoneChange(optional.id, date)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </li>
-            );
-          }
           const status = event as Status;
           return (
             <li key={event} className="relative">
