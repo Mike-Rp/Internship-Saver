@@ -93,13 +93,6 @@ export const SETUP_META: Record<Setup, string> = {
   hybrid: "Hybrid",
 };
 
-export const ROLE_SUGGESTIONS = [
-  "UX/UI Intern",
-  "Web Developer Intern",
-  "Graphic Design Intern",
-  "Frontend Intern",
-];
-
 export function isoDaysAgo(days: number) {
   const d = new Date();
   d.setHours(12, 0, 0, 0);

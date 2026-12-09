@@ -15,7 +15,6 @@ import {
   DEFAULT_PROGRESS,
   formatDate,
   PLATFORM_META,
-  ROLE_SUGGESTIONS,
   SETUP_META,
   STATUS_META,
   todayIso,
@@ -253,7 +252,12 @@ export default function ApplicationForm() {
       z={70}
       tall
     >
-      <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+      <form
+        onSubmit={onSubmit}
+        autoComplete="off"
+        noValidate
+        className="flex min-h-0 flex-1 flex-col"
+      >
         {/* Header */}
         <div className="shrink-0 px-5 pt-1 md:px-6 md:pt-5">
           <div className="flex items-start justify-between gap-3">
@@ -492,39 +496,19 @@ function StepRole({ d, set, errors }: { d: Draft; set: SetFn; errors: Record<str
           onChange={(e) => set("company", e.target.value)}
           error={errors.company}
           placeholder="e.g. Pixelcraft Studio"
-          autoComplete="organization"
+          autoComplete="off"
           autoFocus={!d.company}
         />
       </Field>
-      <div className="flex flex-col gap-2">
-        <Field label="Position / internship type" htmlFor="f-role" error={errors.role}>
-          <TextInput
-            id="f-role"
-            value={d.role}
-            onChange={(e) => set("role", e.target.value)}
-            error={errors.role}
-            placeholder="e.g. UX/UI Intern"
-          />
-        </Field>
-        <div className="flex flex-wrap gap-1.5">
-          {ROLE_SUGGESTIONS.map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => set("role", r)}
-              aria-pressed={d.role === r}
-              className={cx(
-                "press h-9 rounded-full border px-3.5 text-[13px] font-medium",
-                d.role === r
-                  ? "border-accent bg-accent-soft text-fg"
-                  : "border-line text-muted hover:text-fg",
-              )}
-            >
-              {r}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Field label="Position / internship type" htmlFor="f-role" error={errors.role}>
+        <TextInput
+          id="f-role"
+          value={d.role}
+          onChange={(e) => set("role", e.target.value)}
+          error={errors.role}
+          placeholder="e.g. UX/UI Intern"
+        />
+      </Field>
       <Field label="Work setup">
         <Segmented<Setup>
           value={d.setup}
