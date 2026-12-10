@@ -25,6 +25,7 @@ export interface Workspace {
 }
 
 const imagePaths = new Map<string, string>();
+let imageGeneration = 0;
 const bucket = () => database().storage.from("attachments");
 const prefix = "storage:";
 
@@ -46,6 +47,7 @@ function checkAttachmentLimit(images: string[], limit: number, existing = false)
 }
 
 export function clearImageCache() {
+  imageGeneration += 1;
   imagePaths.clear();
 }
 
@@ -55,6 +57,7 @@ export function errorMessage(error: unknown) {
 }
 
 export async function displayImages(images: string[], ownerId: string) {
+  const generation = imageGeneration;
   return Promise.all(
     images.map(async (image) => {
       if (!image.startsWith(prefix)) return image;
@@ -62,6 +65,8 @@ export async function displayImages(images: string[], ownerId: string) {
       checkAttachmentPath(path, ownerId);
       const { data, error } = await bucket().createSignedUrl(path, 3600);
       if (error) throw error;
+      if (generation !== imageGeneration)
+        throw new Error("This image request expired. Please reopen the workspace.");
       if (typeof data?.signedUrl !== "string" || !normalizeHttpUrl(data.signedUrl))
         throw new Error("Could not create a private image link. Please try again.");
       imagePaths.set(data.signedUrl, path);
@@ -71,6 +76,7 @@ export async function displayImages(images: string[], ownerId: string) {
 }
 
 async function storeImages(images: string[], ownerId: string) {
+  const generation = imageGeneration;
   return Promise.all(
     images.map(async (image) => {
       const cached = imagePaths.get(image);
@@ -99,6 +105,10 @@ async function storeImages(images: string[], ownerId: string) {
       });
       if (error) throw error;
       imagePaths.set(image, path);
+      if (generation !== imageGeneration) {
+        imagePaths.delete(image);
+        throw new Error("This image upload expired. Please reopen the workspace.");
+      }
       return `${prefix}${path}`;
     }),
   );

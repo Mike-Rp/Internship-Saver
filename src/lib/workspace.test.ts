@@ -45,6 +45,26 @@ beforeEach(() => {
 });
 
 describe("Supabase repository", () => {
+  it("does not repopulate the image cache from a request made before account cleanup", async () => {
+    let finish!: (value: unknown) => void;
+    mocks.signed.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const request = displayImages(["storage:alice/image"], "alice");
+    clearImageCache();
+    finish({ data: { signedUrl: "https://signed.example/stale" }, error: null });
+    await expect(request).rejects.toThrow("expired");
+    await expect(
+      saveRecord(
+        "applications",
+        { ...item, images: ["https://signed.example/stale"] },
+        "alice",
+        true,
+      ),
+    ).rejects.toThrow("reattach");
+  });
   it.each([null, {}, { signedUrl: "" }, { signedUrl: "javascript:alert(1)" }])(
     "rejects invalid signed-link response %j",
     async (data) => {
