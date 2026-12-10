@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Application } from "./data";
 import { SEED_NOTES } from "./notes";
 import {
@@ -43,8 +43,47 @@ beforeEach(() => {
   vi.clearAllMocks();
   clearImageCache();
 });
+afterEach(() => vi.unstubAllGlobals());
 
 describe("Supabase repository", () => {
+  it("uploads concurrent references to the same blob once", async () => {
+    const fetchImage = vi.fn(async () => new Response(new Blob(["image"], { type: "image/png" })));
+    vi.stubGlobal("fetch", fetchImage);
+    mocks.upload.mockResolvedValue({ error: null });
+    mocks.signed.mockResolvedValue({
+      data: { signedUrl: "https://signed.example/image" },
+      error: null,
+    });
+    mocks.from.mockReturnValue(query({ data: { id: "one" }, error: null }));
+    await saveRecord(
+      "applications",
+      { ...item, images: ["blob:same", "blob:same"] },
+      "alice",
+      true,
+    );
+    expect(fetchImage).toHaveBeenCalledTimes(1);
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+  });
+  it("allows retry after a shared upload fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Blob(["image"], { type: "image/png" }))),
+    );
+    mocks.upload
+      .mockResolvedValueOnce({ error: new Error("offline") })
+      .mockResolvedValue({ error: null });
+    mocks.signed.mockResolvedValue({
+      data: { signedUrl: "https://signed.example/image" },
+      error: null,
+    });
+    mocks.from.mockReturnValue(query({ data: { id: "one" }, error: null }));
+    const record = { ...item, images: ["blob:retry"] };
+    await expect(saveRecord("applications", record, "alice", true)).rejects.toThrow("offline");
+    await expect(saveRecord("applications", record, "alice", true)).resolves.toMatchObject({
+      id: "one",
+    });
+    expect(mocks.upload).toHaveBeenCalledTimes(2);
+  });
   it("does not repopulate the image cache from a request made before account cleanup", async () => {
     let finish!: (value: unknown) => void;
     mocks.signed.mockReturnValue(

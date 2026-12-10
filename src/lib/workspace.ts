@@ -25,6 +25,7 @@ export interface Workspace {
 }
 
 const imagePaths = new Map<string, string>();
+const pendingUploads = new Map<string, Promise<string>>();
 let imageGeneration = 0;
 const bucket = () => database().storage.from("attachments");
 const prefix = "storage:";
@@ -49,6 +50,7 @@ function checkAttachmentLimit(images: string[], limit: number, existing = false)
 export function clearImageCache() {
   imageGeneration += 1;
   imagePaths.clear();
+  pendingUploads.clear();
 }
 
 export function errorMessage(error: unknown) {
@@ -89,27 +91,37 @@ async function storeImages(images: string[], ownerId: string) {
         return image;
       }
       if (!image.startsWith("blob:")) throw new Error("Please reattach this image before saving.");
-      const response = await fetch(image);
-      const blob = await response.blob();
-      if (blob.size === 0)
-        throw new Error("This image is empty. Please choose another screenshot.");
-      if (!response.ok || !SCREENSHOT_TYPES.includes(blob.type)) {
-        throw new Error("Choose a PNG, JPEG, WebP, or GIF image.");
+      const key = `${generation}:${ownerId}:${image}`;
+      const pending = pendingUploads.get(key);
+      if (pending) return pending;
+      const upload = (async () => {
+        const response = await fetch(image);
+        const blob = await response.blob();
+        if (blob.size === 0)
+          throw new Error("This image is empty. Please choose another screenshot.");
+        if (!response.ok || !SCREENSHOT_TYPES.includes(blob.type)) {
+          throw new Error("Choose a PNG, JPEG, WebP, or GIF image.");
+        }
+        if (blob.size > MAX_SCREENSHOT_BYTES)
+          throw new Error("Each screenshot must be 5 MB or smaller.");
+        const path = `${ownerId}/${crypto.randomUUID()}`;
+        const { error } = await bucket().upload(path, blob, {
+          contentType: blob.type,
+          upsert: false,
+        });
+        if (error) throw error;
+        if (generation !== imageGeneration) {
+          throw new Error("This image upload expired. Please reopen the workspace.");
+        }
+        imagePaths.set(image, path);
+        return `${prefix}${path}`;
+      })();
+      pendingUploads.set(key, upload);
+      try {
+        return await upload;
+      } finally {
+        if (pendingUploads.get(key) === upload) pendingUploads.delete(key);
       }
-      if (blob.size > MAX_SCREENSHOT_BYTES)
-        throw new Error("Each screenshot must be 5 MB or smaller.");
-      const path = `${ownerId}/${crypto.randomUUID()}`;
-      const { error } = await bucket().upload(path, blob, {
-        contentType: blob.type,
-        upsert: false,
-      });
-      if (error) throw error;
-      imagePaths.set(image, path);
-      if (generation !== imageGeneration) {
-        imagePaths.delete(image);
-        throw new Error("This image upload expired. Please reopen the workspace.");
-      }
-      return `${prefix}${path}`;
     }),
   );
 }
