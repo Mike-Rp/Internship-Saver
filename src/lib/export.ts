@@ -52,8 +52,11 @@ export function downloadApplications(apps: Application[]) {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = "internships.csv";
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    document.body.appendChild(anchor);
+    anchor.click();
+  } finally {
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
