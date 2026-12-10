@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { deadlineInfo } from "../lib/notes";
 import { useMemo, type ReactNode } from "react";
-import { daysSince } from "../lib/data";
+import { daysSince, monthlyApplicationCount } from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
 import { CountUp, Heatmap, PlatformBars, RingGauge, SemiGauge } from "../components/charts";
 import AppRow from "../components/AppRow";
@@ -100,7 +100,8 @@ export default function Dashboard() {
     .filter((n) => n.deadline && !deadlineInfo(n.deadline)!.past)
     .sort((a, b) => a.deadline!.localeCompare(b.deadline!))
     .slice(0, 3);
-  const goalPct = Math.round((Math.min(stats.total, goal) / goal) * 100);
+  const monthlyApplied = monthlyApplicationCount(apps);
+  const goalPct = Math.round((Math.min(monthlyApplied, goal) / goal) * 100);
 
   return (
     <div>
@@ -207,19 +208,19 @@ export default function Dashboard() {
                 </span>
               </div>
               <div className="relative mx-auto mt-6 w-full max-w-[360px]">
-                <SemiGauge value={stats.total} max={goal} />
+                <SemiGauge value={monthlyApplied} max={goal} />
                 <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">
                   <p className="text-[56px] leading-none font-semibold tracking-[-0.04em]">
-                    <CountUp value={stats.total} delay={0.2} />
+                    <CountUp value={monthlyApplied} delay={0.2} />
                   </p>
-                  <p className="mt-1.5 text-sm text-muted">of {goal} target applications</p>
+                  <p className="mt-1.5 text-sm text-muted">of {goal} submitted this month</p>
                 </div>
               </div>
               <div className="mt-2 flex items-center justify-between px-1 text-xs text-muted tabular-nums">
                 <span>0</span>
                 <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-accent-soft px-2.5 font-medium text-[#B94A22] dark:text-[#F4936F]">
                   <span className="size-1.5 rounded-full bg-accent" />{" "}
-                  {goal - Math.min(goal, stats.total)} to go
+                  {goal - Math.min(goal, monthlyApplied)} to go
                 </span>
                 <span>{goal}</span>
               </div>

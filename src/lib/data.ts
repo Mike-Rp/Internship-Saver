@@ -154,6 +154,13 @@ export function todayIso() {
   return isoDaysAgo(0);
 }
 
+/** dateApplied is a calendar date, so compare it without converting it to UTC. */
+export function monthlyApplicationCount(apps: readonly Application[], now = new Date()) {
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  return apps.filter((app) => app.status !== "saved" && app.dateApplied.slice(0, 7) === month)
+    .length;
+}
+
 export function daysSince(iso: string) {
   const a = new Date(iso + "T12:00:00");
   const b = new Date();

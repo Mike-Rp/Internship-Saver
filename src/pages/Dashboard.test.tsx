@@ -20,7 +20,9 @@ vi.mock("../components/charts", () => ({
   Heatmap: () => <div data-testid="chart" />,
   PlatformBars: () => <div data-testid="chart" />,
   RingGauge: () => <div data-testid="chart" />,
-  SemiGauge: () => <div data-testid="chart" />,
+  SemiGauge: ({ value }: { value: number }) => (
+    <div data-testid="chart" aria-label={`${value} monthly submissions`} />
+  ),
 }));
 vi.mock("../components/AppRow", () => ({
   default: ({ app }: { app: Application }) => <li>{app.company}</li>,
@@ -48,7 +50,10 @@ beforeEach(() => {
     .fn()
     .mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("dashboard empty state", () => {
   it("offers both creation actions without empty statistics or success claims", () => {
@@ -95,5 +100,59 @@ describe("dashboard empty state", () => {
     expect(screen.getByLabelText("No interview rate yet")).toBeTruthy();
     expect(screen.getByText("Response rate appears once you apply.")).toBeTruthy();
     expect(screen.queryByText("+8%")).toBeNull();
+  });
+});
+
+describe("dashboard monthly goal", () => {
+  function monthlyTotal() {
+    return screen.getByText("of 20 submitted this month").previousElementSibling?.textContent;
+  }
+
+  it("uses only this month's submitted dates for the number, gauge, percentage and remaining count", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 10, 12));
+    workspace([
+      { ...SEED[0], dateApplied: "2026-12-01", status: "applied" },
+      { ...SEED[1], dateApplied: "2026-12-10", status: "offer" },
+      { ...SEED[2], dateApplied: "2026-12-10", status: "saved" },
+      { ...SEED[3], dateApplied: "2026-11-30", status: "applied" },
+      { ...SEED[4], dateApplied: "2027-01-01", status: "applied" },
+    ]);
+    render(<Dashboard />);
+    expect(monthlyTotal()).toBe("2");
+    expect(screen.getByLabelText("2 monthly submissions")).toBeTruthy();
+    expect(screen.getByText("10%")).toBeTruthy();
+    expect(screen.getByText("18 to go")).toBeTruthy();
+    expect(screen.getByText("Total applied").nextElementSibling?.textContent).toBe("4");
+  });
+
+  it("recalculates after a local month rollover even when the applications have not changed", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 59));
+    workspace([
+      { ...SEED[0], dateApplied: "2026-12-01", status: "applied" },
+      { ...SEED[1], dateApplied: "2026-12-31", status: "applied" },
+      { ...SEED[2], dateApplied: "2027-01-01", status: "applied" },
+    ]);
+    const view = render(<Dashboard />);
+    expect(monthlyTotal()).toBe("2");
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 0, 0));
+    view.rerender(<Dashboard />);
+    expect(monthlyTotal()).toBe("1");
+    expect(screen.getByLabelText("1 monthly submissions")).toBeTruthy();
+    expect(screen.getByText("19 to go")).toBeTruthy();
+  });
+
+  it("keeps goal progress at zero when every record is saved or outside the month", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 10, 12));
+    workspace([
+      { ...SEED[0], dateApplied: "2026-12-01", status: "saved" },
+      { ...SEED[1], dateApplied: "2026-11-30", status: "applied" },
+    ]);
+    render(<Dashboard />);
+    expect(monthlyTotal()).toBe("0");
+    expect(screen.getByLabelText("0 monthly submissions")).toBeTruthy();
+    expect(screen.getByText("20 to go")).toBeTruthy();
   });
 });
