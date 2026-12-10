@@ -7,6 +7,11 @@ import {
 } from "./screenshots";
 
 describe("screenshot validation", () => {
+  it("rejects empty image files before creating a preview", () => {
+    const result = validateScreenshots([new File([], "empty.png", { type: "image/png" })]);
+    expect(result.accepted).toEqual([]);
+    expect(result.error).toContain("empty");
+  });
   it("reserves only remaining slots after invalid files have been removed", () => {
     const first = new File(["image"], "first.png", { type: "image/png" });
     const second = new File(["image"], "second.png", { type: "image/png" });

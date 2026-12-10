@@ -56,6 +56,8 @@ async function storeImages(images: string[], ownerId: string) {
       if (!image.startsWith("blob:")) throw new Error("Please reattach this image before saving.");
       const response = await fetch(image);
       const blob = await response.blob();
+      if (blob.size === 0)
+        throw new Error("This image is empty. Please choose another screenshot.");
       if (!response.ok || !SCREENSHOT_TYPES.includes(blob.type)) {
         throw new Error("Choose a PNG, JPEG, WebP, or GIF image.");
       }

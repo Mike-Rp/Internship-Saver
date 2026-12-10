@@ -18,6 +18,8 @@ export function validateScreenshots(files: File[]) {
     const name = file.name || "Pasted image";
     if (!SCREENSHOT_TYPES.includes(file.type)) {
       rejected.push(`Skipped ${name}: unsupported file type. Use PNG, JPG, WebP, or GIF.`);
+    } else if (file.size === 0) {
+      rejected.push(`Skipped ${name}: the image is empty. Choose a file with image content.`);
     } else if (file.size > MAX_SCREENSHOT_BYTES) {
       rejected.push(`Skipped ${name}: larger than 5 MB. Choose a smaller image.`);
     } else accepted.push(file);
