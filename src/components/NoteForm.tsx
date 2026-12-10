@@ -24,6 +24,7 @@ import {
 } from "../lib/screenshots";
 import DatePicker from "./DatePicker";
 import AttachmentCount from "./AttachmentCount";
+import SaveError from "./SaveError";
 import Lightbox from "./Lightbox";
 import ScreenshotThumbnail from "./ScreenshotThumbnail";
 import {
@@ -103,6 +104,7 @@ export default function NoteForm() {
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const snapshot = useRef(draftSnapshot(blank()));
   const fileRef = useRef<HTMLInputElement>(null);
   const imageList = useRef<string[]>([]);
@@ -121,6 +123,7 @@ export default function NoteForm() {
     imageList.current = initial.images;
     snapshot.current = draftSnapshot(initial);
     setConfirmDiscard(false);
+    setSaveFailed(false);
     setTitleError(undefined);
     setLinkUrl("");
     setLinkLabel("");
@@ -239,13 +242,24 @@ export default function NoteForm() {
     await submission.run(async () => {
       try {
         if (editing) {
-          if (!(await updateNote(editing.id, clean))) return false;
-        } else if (!(await addNote(clean))) return false;
+          if (!(await updateNote(editing.id, clean))) {
+            setSaveFailed(true);
+            return false;
+          }
+        } else if (!(await addNote(clean))) {
+          setSaveFailed(true);
+          return false;
+        }
+        setSaveFailed(false);
         toast("Note saved");
         closeNoteForm();
         return true;
       } catch {
-        toast("Could not save the note. Your changes are still here—please try again.", "danger");
+        setSaveFailed(true);
+        toast(
+          "Your note changes were not saved. Your draft is still here—please try again.",
+          "danger",
+        );
         return false;
       }
     });
@@ -581,6 +595,11 @@ export default function NoteForm() {
         </div>
       </div>
 
+      {saveFailed && (
+        <div className="shrink-0 px-5 pb-3 md:px-6">
+          <SaveError busy={busy} onRetry={save} />
+        </div>
+      )}
       <div className="flex shrink-0 gap-2 border-t border-line px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] md:justify-end md:px-6 md:pb-4">
         <Button
           variant="secondary"

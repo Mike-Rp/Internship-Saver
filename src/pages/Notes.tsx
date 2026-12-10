@@ -21,6 +21,7 @@ import { originFrom, useStore } from "../lib/store";
 import useSubmissionGuard from "../lib/useSubmissionGuard";
 import { NOTE_ATTACHMENT_LIMIT, selectScreenshots } from "../lib/screenshots";
 import { LinkPreview } from "../components/NoteForm";
+import SaveError from "../components/SaveError";
 import { DeadlinePill, NotePlatformBadge, NoteStatusPill } from "../components/NoteBits";
 import {
   Button,
@@ -266,6 +267,9 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
   const busy = saving || submission.pending;
   const [focused, setFocused] = useState(false);
   const looksLikeUrl = isUrl(text);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [screenshotFailed, setScreenshotFailed] = useState(false);
+  const pendingScreenshots = useRef<File[]>([]);
 
   const create = async () => {
     if (saving || submission.isLocked()) return;
@@ -286,7 +290,10 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
             status: "toapply",
             pinned: false,
           });
-          if (!id) return false;
+          if (!id) {
+            setSaveFailed(true);
+            return false;
+          }
           toast("Link saved");
         } else {
           const [first, ...rest] = t.split(/\n/);
@@ -301,16 +308,61 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
             status: "toapply",
             pinned: false,
           });
-          if (!id) return false;
+          if (!id) {
+            setSaveFailed(true);
+            return false;
+          }
           toast("Note saved");
         }
+        setSaveFailed(false);
         textRef.current = "";
         setText("");
         onCreated(id);
         return true;
       } catch {
-        toast("Could not save the note. Please try again.", "danger");
+        setSaveFailed(true);
+        toast("Your note was not saved. Your text is still here—please try again.", "danger");
         return false;
+      }
+    });
+  };
+
+  const saveScreenshots = async (files: File[]) => {
+    if (!files.length || saving || submission.isLocked()) return;
+    await submission.run(async () => {
+      const previews: string[] = [];
+      try {
+        for (const file of files) previews.push(URL.createObjectURL(file));
+        const id = await addNote({
+          title: "Screenshot",
+          platform: "other",
+          body: "",
+          links: [],
+          images: previews,
+          reminder: false,
+          status: "toapply",
+          pinned: false,
+        });
+        if (!id) {
+          pendingScreenshots.current = files;
+          setScreenshotFailed(true);
+          return false;
+        }
+        pendingScreenshots.current = [];
+        setScreenshotFailed(false);
+        toast("Screenshot saved");
+        onCreated(id);
+        return true;
+      } catch {
+        pendingScreenshots.current = files;
+        setScreenshotFailed(true);
+        toast(
+          "Your screenshot note was not saved. Your images are still here—please try again.",
+          "danger",
+        );
+        return false;
+      } finally {
+        previews.forEach((preview) => URL.revokeObjectURL(preview));
       }
     });
   };
@@ -349,36 +401,17 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
             if (!files.length) return;
             e.preventDefault();
             if (saving || submission.isLocked()) return;
+            if (pendingScreenshots.current.length) {
+              toast(
+                "Your screenshot note is still unsaved. Use Retry screenshot save before pasting another image.",
+                "neutral",
+              );
+              return;
+            }
             const { accepted, error } = selectScreenshots(files, 0, NOTE_ATTACHMENT_LIMIT);
             if (error) toast(error, "danger");
             if (!accepted.length) return;
-            await submission.run(async () => {
-              try {
-                const previews = accepted.map((file) => URL.createObjectURL(file));
-                let id: string | null;
-                try {
-                  id = await addNote({
-                    title: "Screenshot",
-                    platform: "other",
-                    body: "",
-                    links: [],
-                    images: previews,
-                    reminder: false,
-                    status: "toapply",
-                    pinned: false,
-                  });
-                } finally {
-                  previews.forEach((preview) => URL.revokeObjectURL(preview));
-                }
-                if (!id) return false;
-                toast("Screenshot saved");
-                onCreated(id);
-                return true;
-              } catch {
-                toast("Could not save the screenshot. Please paste it again to retry.", "danger");
-                return false;
-              }
-            });
+            await saveScreenshots(accepted);
           }}
           placeholder="Paste a link or type a note…"
           aria-label="Quick capture"
@@ -401,6 +434,25 @@ function QuickCapture({ onCreated }: { onCreated: (id: string) => void }) {
           )}
         </AnimatePresence>
       </div>
+      {saveFailed && text.trim() && (
+        <div className="mt-2">
+          <SaveError
+            busy={busy}
+            onRetry={create}
+            message="Your note was not saved. Your text is still here. Edit it or retry to save."
+          />
+        </div>
+      )}
+      {screenshotFailed && (
+        <div className="mt-2">
+          <SaveError
+            busy={busy}
+            onRetry={() => saveScreenshots(pendingScreenshots.current)}
+            retryLabel="Retry screenshot save"
+            message="Your screenshot note was not saved. Your pasted images are still here. Retry to save them."
+          />
+        </div>
+      )}
       <AnimatePresence initial={false}>
         {looksLikeUrl && (
           <motion.div

@@ -39,6 +39,7 @@ import DatePicker from "./DatePicker";
 import Lightbox from "./Lightbox";
 import ScreenshotThumbnail from "./ScreenshotThumbnail";
 import AttachmentCount from "./AttachmentCount";
+import SaveError from "./SaveError";
 import { useIsMobile, useStore } from "../lib/store";
 import { LinkPreview } from "./NoteForm";
 import {
@@ -135,6 +136,7 @@ export default function ApplicationForm() {
   const [dropping, setDropping] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const snapshot = useRef("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -154,6 +156,7 @@ export default function ApplicationForm() {
     setDir(1);
     setErrors({});
     setSaved(false);
+    setSaveFailed(false);
     setLightbox(null);
     setImageError("");
     submission.reset();
@@ -219,20 +222,28 @@ export default function ApplicationForm() {
     await submission.run(async () => {
       try {
         if (editing) {
-          if (!(await updateApp(editing.id, clean))) return false;
+          if (!(await updateApp(editing.id, clean))) {
+            setSaveFailed(true);
+            return false;
+          }
           toast("Changes saved");
         } else {
-          if (!(await addApp(clean, form.noteId))) return false;
+          if (!(await addApp(clean, form.noteId))) {
+            setSaveFailed(true);
+            return false;
+          }
           if (form.noteId) {
             toast(`${clean.company} moved to Applications`);
           } else toast(`${clean.company} added`);
         }
+        setSaveFailed(false);
         setSaved(true);
         setTimeout(closeForm, 950);
         return true;
       } catch {
+        setSaveFailed(true);
         toast(
-          "Could not save the application. Your changes are still here—please try again.",
+          "Your application changes were not saved. Your draft is still here—please try again.",
           "danger",
         );
         return false;
@@ -435,6 +446,11 @@ export default function ApplicationForm() {
         </div>
 
         {/* Footer */}
+        {saveFailed && (
+          <div className="shrink-0 px-5 pb-3 md:px-6">
+            <SaveError busy={busy} onRetry={save} />
+          </div>
+        )}
         <div className="flex shrink-0 items-center gap-2 border-t border-line px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] md:px-6 md:pb-4">
           {step > 0 && (
             <Button

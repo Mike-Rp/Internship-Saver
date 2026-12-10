@@ -80,12 +80,14 @@ describe("single submission per user action", () => {
       (screen.getByRole("button", { name: "Save application" }) as HTMLButtonElement).disabled,
     ).toBe(true);
     await act(async () => first.resolve(false));
+    expect(screen.getByRole("alert").textContent).toContain("were not saved");
+    expect(mocks.toast).not.toHaveBeenCalled();
     expect(mocks.closeForm).not.toHaveBeenCalled();
     expect(
       (screen.getByRole("button", { name: "Save application" }) as HTMLButtonElement).disabled,
     ).toBe(false);
     await act(async () => {
-      fireEvent.submit(form);
+      fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
     });
     expect(mocks.addApp).toHaveBeenCalledTimes(2);
     expect(mocks.addApp.mock.calls[1][0].company).toBe("Example Company");
@@ -111,6 +113,8 @@ describe("single submission per user action", () => {
     expect(mocks.addNote).toHaveBeenCalledTimes(1);
     await act(async () => first.resolve(null));
     expect(screen.getByLabelText("Title")).toHaveProperty("value", "An opportunity");
+    expect(screen.getByRole("alert").textContent).toContain("were not saved");
+    expect(mocks.toast).not.toHaveBeenCalledWith("Note saved");
     expect(mocks.closeNoteForm).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.click(save);
@@ -170,8 +174,10 @@ describe("single submission per user action", () => {
     expect(mocks.addNote).toHaveBeenCalledTimes(1);
     await act(async () => first.resolve(null));
     expect(input).toHaveProperty("value", "Research this company");
+    expect(screen.getByRole("alert").textContent).toContain("was not saved");
+    expect(mocks.toast).not.toHaveBeenCalledWith("Note saved");
     await act(async () => {
-      fireEvent.keyDown(input, { key: "Enter" });
+      fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
     });
     expect(mocks.addNote).toHaveBeenCalledTimes(2);
     expect(input).toHaveProperty("value", "");
@@ -191,7 +197,7 @@ describe("single submission per user action", () => {
   it("deduplicates concurrent screenshot pastes and allows a later paste", async () => {
     const first = deferred<string | null>();
     mocks.addNote.mockReturnValueOnce(first.promise).mockResolvedValue("second-image");
-    const create = vi.fn(() => "blob:preview"),
+    const create = vi.fn((_file: Blob) => "blob:preview"),
       revoke = vi.fn();
     const originalCreate = URL.createObjectURL,
       originalRevoke = URL.revokeObjectURL;
@@ -213,11 +219,22 @@ describe("single submission per user action", () => {
       expect(create).toHaveBeenCalledTimes(1);
       await act(async () => first.resolve(null));
       expect(revoke).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("alert").textContent).toContain("screenshot note was not saved");
+      expect(mocks.toast).not.toHaveBeenCalledWith("Screenshot saved");
+      // A new paste must not silently replace the images kept for retry.
+      paste();
+      expect(mocks.addNote).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Retry screenshot save" }));
+      });
+      expect(mocks.addNote).toHaveBeenCalledTimes(2);
+      expect(create.mock.calls[1][0]).toBe(create.mock.calls[0][0]);
+      await waitFor(() => expect(revoke).toHaveBeenCalledTimes(2));
+      expect(screen.queryByRole("alert")).toBeNull();
       await act(async () => {
         paste();
       });
-      expect(mocks.addNote).toHaveBeenCalledTimes(2);
-      await waitFor(() => expect(revoke).toHaveBeenCalledTimes(2));
+      expect(mocks.addNote).toHaveBeenCalledTimes(3);
     } finally {
       URL.createObjectURL = originalCreate;
       URL.revokeObjectURL = originalRevoke;
