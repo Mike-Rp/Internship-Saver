@@ -1,7 +1,8 @@
 import { AnimatePresence, motion, useDragControls, type Transition } from 'motion/react'
 import { createPortal } from 'react-dom'
 import { Briefcase, Check, Globe, Link, Mail, Moon, Sun, X, Bookmark, Info } from 'lucide-react'
-import { useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SVGProps } from 'react'
+import { useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, type SVGProps } from 'react'
+import useDialogFocus, { DialogDepthContext } from '../lib/useDialogFocus'
 import { PLATFORM_META, STATUS_META, type Platform, type Status } from '../lib/data'
 import { previewFor, type NotePlatform } from '../lib/notes'
 import { useIsMobile, useStore, type Origin } from '../lib/store'
@@ -374,99 +375,97 @@ export function Surface({
 }) {
   const isMobile = useIsMobile()
   const controls = useDragControls()
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
-    }
-  }, [open, onClose])
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const { depth, isTop } = useDialogFocus({ open, container: dialogRef, onClose, priority: z, variant: `${isMobile}:${panel}` })
 
   const dx = origin ? origin.x - window.innerWidth / 2 : 0
   const dy = origin ? origin.y - window.innerHeight / 2 : 40
 
   return createPortal(
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0" style={{ zIndex: z }}>
-          <motion.div
-            className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-[3px]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            onClick={onClose}
-          />
-          {isMobile ? (
+    <DialogDepthContext.Provider value={depth}>
+      <AnimatePresence>
+        {open && (
+          <div className="fixed inset-0" style={{ zIndex: z }}>
             <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label={label}
-              className={cx(
-                'absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-[28px] border-t border-line bg-[color-mix(in_srgb,var(--card)_90%,transparent)] shadow-float backdrop-blur-2xl',
-                panel || tall ? 'h-[calc(100dvh-env(safe-area-inset-top)-8px)]' : 'max-h-[calc(100dvh-env(safe-area-inset-top)-16px)]',
-              )}
-              initial={{ y: '100%', opacity: 0.6 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: '100%', opacity: 0.6 }}
-              transition={{ type: 'spring', bounce: 0, duration: 0.42 }}
-              drag="y"
-              dragControls={controls}
-              dragListener={false}
-              dragConstraints={{ top: 0, bottom: 0 }}
-              dragElastic={{ top: 0.04, bottom: 0.9 }}
-              onDragEnd={(_, info) => {
-                if (info.offset.y > 110 || info.velocity.y > 500) onClose()
-              }}
-            >
-              <div
-                onPointerDown={(e) => controls.start(e)}
-                className="flex h-6 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
-                aria-hidden
-              >
-                <div className="h-[5px] w-10 rounded-full bg-fg/20" />
-              </div>
-              {children}
-            </motion.div>
-          ) : panel ? (
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label={label}
-              style={{ maxWidth: width }}
-              className="absolute top-0 right-0 bottom-0 flex w-full flex-col overflow-hidden border-l border-line bg-card shadow-float"
-              initial={{ x: '100%', opacity: 0.6 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: '100%', opacity: 0.6 }}
-              transition={{ type: 'spring', bounce: 0, duration: 0.45 }}
-            >
-              {children}
-            </motion.div>
-          ) : (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+              className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-[3px]"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              onClick={() => isTop() && onClose()}
+            />
+            {isMobile ? (
               <motion.div
+                ref={dialogRef}
+                tabIndex={-1}
+                role="dialog"
+                aria-modal="true"
+                aria-label={label}
+                className={cx(
+                  'absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-[28px] border-t border-line bg-[color-mix(in_srgb,var(--card)_90%,transparent)] shadow-float backdrop-blur-2xl',
+                  panel || tall ? 'h-[calc(100dvh-env(safe-area-inset-top)-8px)]' : 'max-h-[calc(100dvh-env(safe-area-inset-top)-16px)]',
+                )}
+                initial={{ y: '100%', opacity: 0.6 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: '100%', opacity: 0.6 }}
+                transition={{ type: 'spring', bounce: 0, duration: 0.42 }}
+                drag="y"
+                dragControls={controls}
+                dragListener={false}
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0.04, bottom: 0.9 }}
+                onDragEnd={(_, info) => {
+                  if (isTop() && (info.offset.y > 110 || info.velocity.y > 500)) onClose()
+                }}
+              >
+                <div
+                  onPointerDown={(e) => controls.start(e)}
+                  className="flex h-6 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+                  aria-hidden
+                >
+                  <div className="h-[5px] w-10 rounded-full bg-fg/20" />
+                </div>
+                {children}
+              </motion.div>
+            ) : panel ? (
+              <motion.div
+                ref={dialogRef}
+                tabIndex={-1}
                 role="dialog"
                 aria-modal="true"
                 aria-label={label}
                 style={{ maxWidth: width }}
-                className="pointer-events-auto flex max-h-[min(860px,calc(100dvh-48px))] w-full flex-col overflow-hidden rounded-[24px] border border-line bg-card shadow-float"
-                initial={{ opacity: 0, scale: 0.4, x: dx, y: dy }}
-                animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-                exit={{ opacity: 0, scale: 0.4, x: dx, y: dy }}
+                className="absolute top-0 right-0 bottom-0 flex w-full flex-col overflow-hidden border-l border-line bg-card shadow-float"
+                initial={{ x: '100%', opacity: 0.6 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: '100%', opacity: 0.6 }}
                 transition={{ type: 'spring', bounce: 0, duration: 0.45 }}
               >
                 {children}
               </motion.div>
-            </div>
-          )}
-        </div>
-      )}
-    </AnimatePresence>,
+            ) : (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+                <motion.div
+                  ref={dialogRef}
+                  tabIndex={-1}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={label}
+                  style={{ maxWidth: width }}
+                  className="pointer-events-auto flex max-h-[min(860px,calc(100dvh-48px))] w-full flex-col overflow-hidden rounded-[24px] border border-line bg-card shadow-float"
+                  initial={{ opacity: 0, scale: 0.4, x: dx, y: dy }}
+                  animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.4, x: dx, y: dy }}
+                  transition={{ type: 'spring', bounce: 0, duration: 0.45 }}
+                >
+                  {children}
+                </motion.div>
+              </div>
+            )}
+          </div>
+        )}
+      </AnimatePresence>
+    </DialogDepthContext.Provider>,
     document.body,
   )
 }

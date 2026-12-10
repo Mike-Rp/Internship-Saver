@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import useDialogFocus from '../lib/useDialogFocus'
 import { createPortal } from 'react-dom'
 import { IconButton, spring } from './ui'
 
@@ -9,6 +10,9 @@ export default function Lightbox({ images, index, onChange }: { images: string[]
   const [dir, setDir] = useState(0)
   const [zoom, setZoom] = useState(false)
   const n = images.length
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const open = index !== null && !!images[index]
+  const { isTop } = useDialogFocus({ open, container: dialogRef, onClose: () => onChange(null), priority: 90 })
   const go = (step: number) => {
     if (index === null || n < 2) return
     setDir(step)
@@ -19,22 +23,20 @@ export default function Lightbox({ images, index, onChange }: { images: string[]
   useEffect(() => {
     if (index === null) return setZoom(false)
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        // Close only the lightbox, not the sheet underneath.
-        e.stopPropagation()
-        onChange(null)
-      }
-      if (e.key === 'ArrowRight') go(1)
-      if (e.key === 'ArrowLeft') go(-1)
+      if (!isTop() || e.defaultPrevented) return
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(1) }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
     }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
   })
 
   return createPortal(
     <AnimatePresence>
       {index !== null && images[index] && (
         <motion.div
+          ref={dialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-[90] flex flex-col bg-black/92 backdrop-blur-xl"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

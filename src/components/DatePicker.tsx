@@ -2,6 +2,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { formatDate, todayIso } from "../lib/data";
+import useDialogFocus from "../lib/useDialogFocus";
 import { Button, cx, IconButton, inputCls } from "./ui";
 
 interface Props {
@@ -48,8 +49,15 @@ export default function DatePicker({
   const allowed = (iso: string) => (!min || iso >= min) && (!max || iso <= max);
   const close = () => {
     setOpen(false);
-    trigger.current?.focus();
   };
+  useDialogFocus({
+    open,
+    container: panel,
+    onClose: close,
+    priority: 85,
+    initialFocus: (node) => node.querySelector<HTMLButtonElement>(`[data-date="${focused}"]`),
+    returnFocus: () => trigger.current,
+  });
   const choose = (iso: string) => {
     onChange(iso);
     close();
@@ -106,19 +114,9 @@ export default function DatePicker({
       )
         setOpen(false);
     };
-    const escape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    };
     document.addEventListener("pointerdown", outside);
-    // Handle Escape before the application sheet, so only the calendar closes.
-    window.addEventListener("keydown", escape, true);
     return () => {
       document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("keydown", escape, true);
     };
   }, [open]);
 
@@ -155,24 +153,6 @@ export default function DatePicker({
     if (!allowed(next)) return;
     setMonth(monthFor(next));
     setFocused(next);
-  };
-
-  const keepFocus = (event: KeyboardEvent<HTMLDivElement>) => {
-    event.stopPropagation();
-    if (event.key !== "Tab") return;
-    const buttons = panel.current?.querySelectorAll<HTMLButtonElement>(
-      'button:not(:disabled):not([tabindex="-1"])',
-    );
-    if (!buttons?.length) return;
-    const first = buttons[0],
-      last = buttons[buttons.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
   };
 
   const start = new Date(month);
@@ -218,11 +198,11 @@ export default function DatePicker({
         createPortal(
           <div
             ref={panel}
+            tabIndex={-1}
             id={popupId}
             role="dialog"
             aria-modal="true"
             aria-label="Choose date"
-            onKeyDown={keepFocus}
             style={{ ...position, maxHeight: "calc(100dvh - 24px)" }}
             className="fixed z-[85] overflow-y-auto rounded-[20px] border border-line bg-card p-3 text-fg shadow-float"
           >
