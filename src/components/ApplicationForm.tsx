@@ -994,9 +994,11 @@ function ReviewSection({
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-1 text-sm">
+    <div className="flex min-w-0 flex-col gap-0.5 py-1.5 text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-4 sm:py-1">
       <span className="shrink-0 text-muted">{label}</span>
-      <span className="min-w-0 truncate text-right font-medium">{value}</span>
+      <span className="min-w-0 max-w-full leading-relaxed font-medium whitespace-pre-wrap wrap-anywhere sm:flex-1 sm:text-right">
+        {value}
+      </span>
     </div>
   );
 }
@@ -1013,13 +1015,15 @@ function StepReview({
   return (
     <div className="overflow-hidden rounded-[20px] border border-line">
       <ReviewSection title="The role" step={0} onEdit={onEdit}>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-start gap-3">
           <CompanyLogo name={d.company || "?"} size={44} />
-          <div className="min-w-0">
-            <p className="truncate text-[15px] font-semibold">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] leading-snug font-semibold whitespace-pre-wrap wrap-anywhere">
               {d.company || <span className="text-red-600">Company missing</span>}
             </p>
-            <p className="truncate text-[13px] text-muted">{d.role || "Position missing"}</p>
+            <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-muted wrap-anywhere">
+              {d.role || "Position missing"}
+            </p>
           </div>
         </div>
         <Row
