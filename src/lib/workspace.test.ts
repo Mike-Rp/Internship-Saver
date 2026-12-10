@@ -45,6 +45,35 @@ beforeEach(() => {
 });
 
 describe("Supabase repository", () => {
+  it("enforces attachment limits before uploads and atomic note conversion", async () => {
+    const over = { ...item, images: Array(9).fill("blob:image") };
+    await expect(saveRecord("applications", over, "alice", true)).rejects.toThrow("8 attachments");
+    await expect(createApplicationFromNote(over, "note", "alice")).rejects.toThrow("8 attachments");
+    await expect(
+      saveRecord(
+        "notes",
+        { ...SEED_NOTES[0], images: Array(13).fill("blob:image") },
+        "alice",
+        true,
+      ),
+    ).rejects.toThrow("12 attachments");
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("does not block editing existing legacy attachments solely for being over the limit", async () => {
+    mocks.signed.mockResolvedValue({
+      data: { signedUrl: "https://signed.example/image" },
+      error: null,
+    });
+    mocks.from.mockReturnValue(query({ data: { id: "one" }, error: null }));
+    await expect(
+      saveRecord(
+        "applications",
+        { ...item, images: Array(9).fill("storage:alice/image") },
+        "alice",
+      ),
+    ).resolves.toMatchObject({ id: "one" });
+  });
   it.each([true, false])(
     "trims application fields on save (insert=%s) without changing multiline content or the draft",
     async (insert) => {

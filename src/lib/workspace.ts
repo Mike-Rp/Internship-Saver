@@ -1,7 +1,12 @@
 import { DEFAULT_PROGRESS, timelineForStatus, type Application } from "./data";
 import type { Note } from "./notes";
 import { database } from "./supabase";
-import { MAX_SCREENSHOT_BYTES, SCREENSHOT_TYPES } from "./screenshots";
+import {
+  APPLICATION_ATTACHMENT_LIMIT,
+  NOTE_ATTACHMENT_LIMIT,
+  MAX_SCREENSHOT_BYTES,
+  SCREENSHOT_TYPES,
+} from "./screenshots";
 import { trimApplication, trimNote } from "./trimFields";
 
 export interface Profile {
@@ -21,6 +26,11 @@ export interface Workspace {
 const imagePaths = new Map<string, string>();
 const bucket = () => database().storage.from("attachments");
 const prefix = "storage:";
+
+function checkAttachmentLimit(images: string[], limit: number, existing = false) {
+  if (images.length > limit && (!existing || images.some((image) => image.startsWith("blob:"))))
+    throw new Error(`The limit is ${limit} attachments. Remove extra images before saving.`);
+}
 
 export function clearImageCache() {
   imagePaths.clear();
@@ -131,6 +141,11 @@ export async function saveRecord<T extends Application | Note>(
   ownerId: string,
   insert = false,
 ): Promise<T> {
+  checkAttachmentLimit(
+    item.images,
+    table === "applications" ? APPLICATION_ATTACHMENT_LIMIT : NOTE_ATTACHMENT_LIMIT,
+    !insert,
+  );
   const clean = { ...item, ...("dateApplied" in item ? trimApplication(item) : trimNote(item)) };
   const images = await storeImages(item.images, ownerId);
   const previews = await displayImages(images, ownerId);
@@ -181,6 +196,7 @@ export async function createApplicationFromNote(
   ownerId: string,
 ) {
   const clean = trimApplication(item);
+  checkAttachmentLimit(item.images, APPLICATION_ATTACHMENT_LIMIT);
   const images = await storeImages(item.images, ownerId);
   const previews = await displayImages(images, ownerId);
   const { id, ...payload } = clean;
