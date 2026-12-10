@@ -1,6 +1,6 @@
 import { CalendarClock } from 'lucide-react'
 import { deadlineInfo, NOTE_PLATFORM_LABEL, type Note, type NotePlatform, type NoteStatus } from '../lib/notes'
-import type { Application, Platform } from '../lib/data'
+export { noteToApplication } from '../lib/noteApplication'
 import { cx, PlatformIcon } from './ui'
 
 export function NoteStatusPill({ status, className }: { status: NoteStatus; className?: string }) {
@@ -45,22 +45,3 @@ export function NotePlatformBadge({ platform, className }: { platform: NotePlatf
   )
 }
 
-/** Maps a note onto the Add Application form fields. */
-export function noteToApplication(n: Note): Partial<Application> {
-  const platform: Platform = n.platform === 'website' ? 'other' : n.platform
-  const mail = n.links.find((l) => l.url.startsWith('mailto:'))?.url.replace('mailto:', '') ?? n.body.match(/\S+@\S+\.\w+/)?.[0]
-  const web = n.links.find((l) => !l.url.startsWith('mailto:'))?.url
-  const role = n.position || n.title.split(' at ')[0]
-  const company = n.company || n.title.split(' at ')[1] || ''
-  return {
-    company,
-    role: n.position || (company ? role : ''),
-    platform,
-    link: web ?? '',
-    contactEmail: mail ?? '',
-    images: n.images,
-    notes: n.body,
-    status: 'applied',
-    progress: 30,
-  }
-}
