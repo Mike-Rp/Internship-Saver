@@ -153,6 +153,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [noteForm, setNoteForm] = useState<Store["noteForm"]>({ open: false, id: null });
   const [noteDetail, setNoteDetail] = useState<Store["noteDetail"]>({ open: false, id: null });
   const toastId = useRef(0);
+  const toastTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(
+    () => () => {
+      toastTimers.current.forEach(clearTimeout);
+      toastTimers.current.clear();
+    },
+    [],
+  );
 
   useEffect(() => {
     const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -168,7 +176,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     root.classList.add("theme-transition");
     root.classList.toggle("dark", isDark);
     const t = setTimeout(() => root.classList.remove("theme-transition"), 360);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      root.classList.remove("theme-transition");
+    };
   }, [isDark]);
 
   useEffect(() => {
@@ -192,7 +203,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const toast = useCallback((message: string, tone: Toast["tone"] = "success") => {
     const id = ++toastId.current;
     setToasts((t) => [...t.slice(-2), { id, message, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2800);
+    const timer = setTimeout(() => {
+      toastTimers.current.delete(timer);
+      setToasts((t) => t.filter((x) => x.id !== id));
+    }, 2800);
+    toastTimers.current.add(timer);
   }, []);
 
   const setThemePref = useCallback((t: ThemePref) => {
