@@ -1,5 +1,6 @@
 import { isoDaysAgo, mockShot, type Platform } from "./data";
 import { normalizeHttpUrl } from "./urls";
+import { calendarDay, parseCalendarDate } from "./calendar";
 
 export type NotePlatform = Platform | "website";
 export type NoteStatus = "toapply" | "applied";
@@ -113,11 +114,11 @@ export function previewFor(raw: string) {
 }
 
 export function deadlineInfo(iso?: string) {
-  if (!iso) return null;
-  const d = new Date(iso + "T12:00:00");
+  const d = parseCalendarDate(iso);
+  if (!d) return null;
   const now = new Date();
   now.setHours(12, 0, 0, 0);
-  const days = Math.round((d.getTime() - now.getTime()) / 86400000);
+  const days = calendarDay(d) - calendarDay(now);
   const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return {
     days,

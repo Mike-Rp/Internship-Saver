@@ -87,7 +87,10 @@ export default function Dashboard() {
   const recent = [...apps].sort((a, b) => b.dateApplied.localeCompare(a.dateApplied)).slice(0, 5);
   const toApply = notes.filter((n) => n.status === "toapply");
   const upcoming = toApply
-    .filter((n) => n.deadline && !deadlineInfo(n.deadline)!.past)
+    .filter((n) => {
+      const info = deadlineInfo(n.deadline);
+      return info && !info.past;
+    })
     .sort((a, b) => a.deadline!.localeCompare(b.deadline!))
     .slice(0, 3);
   const monthlyApplied = monthlyApplicationCount(apps);
