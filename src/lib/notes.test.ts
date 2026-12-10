@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deadlineInfo } from "./notes";
+import { deadlineInfo, previewFor } from "./notes";
 
 afterEach(() => vi.useRealTimers());
+describe("link platform detection", () => {
+  it("uses the destination hostname, not platform names in paths or queries", () => {
+    expect(previewFor("https://example.com/linkedin.com?via=facebook.com").platform).toBe(
+      "website",
+    );
+    expect(previewFor("https://linkedin.com.evil.example/job").platform).toBe("website");
+    expect(previewFor("https://www.linkedin.com/jobs/123").platform).toBe("linkedin");
+    expect(previewFor("https://jobstreet.com.ph/job/123").platform).toBe("jobstreet");
+  });
+});
 describe("note deadlines", () => {
   it.each(["2026-02-30", "bad-date", "2026-12-01T10:00:00Z", undefined])(
     "ignores invalid deadline %s",

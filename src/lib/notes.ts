@@ -57,11 +57,20 @@ export function normalizeUrl(s: string) {
   return normalizeHttpUrl(t) ?? "";
 }
 
-const KNOWN: { test: RegExp; site: string; platform: NotePlatform }[] = [
-  { test: /jobstreet\./i, site: "JobStreet", platform: "jobstreet" },
-  { test: /linkedin\./i, site: "LinkedIn", platform: "linkedin" },
-  { test: /(facebook\.|fb\.com)/i, site: "Facebook", platform: "facebook" },
-  { test: /^mailto:/i, site: "Email", platform: "email" },
+const KNOWN: { domains: string[]; site: string; platform: NotePlatform }[] = [
+  {
+    domains: [
+      "jobstreet.com",
+      "jobstreet.com.ph",
+      "jobstreet.com.sg",
+      "jobstreet.co.id",
+      "jobstreet.com.my",
+    ],
+    site: "JobStreet",
+    platform: "jobstreet",
+  },
+  { domains: ["linkedin.com"], site: "LinkedIn", platform: "linkedin" },
+  { domains: ["facebook.com", "fb.com"], site: "Facebook", platform: "facebook" },
 ];
 
 const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
@@ -69,7 +78,6 @@ const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 /** Dummy link preview: derives a site, domain, and readable title from the URL alone. */
 export function previewFor(raw: string) {
   const url = normalizeUrl(raw);
-  const known = KNOWN.find((k) => k.test.test(url));
   if (/^mailto:/i.test(url)) {
     const email = url.replace(/^mailto:/i, "").split("?")[0];
     return {
@@ -89,6 +97,9 @@ export function previewFor(raw: string) {
   } catch {
     /* keep raw */
   }
+  const known = KNOWN.find((entry) =>
+    entry.domains.some((domain) => host === domain || host.endsWith(`.${domain}`)),
+  );
   const slug = path.split("/").filter(Boolean).pop() ?? "";
   let decodedSlug = slug;
   try {
