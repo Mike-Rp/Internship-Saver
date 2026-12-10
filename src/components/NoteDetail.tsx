@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { deadlineInfo, previewFor, type Note } from "../lib/notes";
 import { originFrom, useStore } from "../lib/store";
 import Lightbox from "./Lightbox";
+import ScreenshotThumbnail from "./ScreenshotThumbnail";
 import { DeadlinePill, NotePlatformBadge, NoteStatusPill, noteToApplication } from "./NoteBits";
 import { Button, ConfirmDialog, cx, Favicon, IconButton, Surface } from "./ui";
 
@@ -153,18 +154,16 @@ function Body({ note }: { note: Note }) {
               </h3>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {note.images.map((src, i) => (
-                  <button
+                  <ScreenshotThumbnail
                     key={src + i}
-                    onClick={() => setLightbox(i)}
-                    className={cx(
-                      "press overflow-hidden rounded-[14px] border border-line bg-subtle hover:opacity-90",
-                      i === 0 && note.images.length % 2 === 1
-                        ? "col-span-2 aspect-[16/9]"
-                        : "aspect-[4/3]",
-                    )}
-                  >
-                    <img src={src} alt={`Screenshot ${i + 1}`} className="size-full object-cover" />
-                  </button>
+                    src={src}
+                    position={i + 1}
+                    total={note.images.length}
+                    context={note.title}
+                    wide={i === 0 && note.images.length % 2 === 1}
+                    className={i === 0 && note.images.length % 2 === 1 ? "col-span-2" : undefined}
+                    onOpen={() => setLightbox(i)}
+                  />
                 ))}
               </div>
             </section>

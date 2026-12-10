@@ -24,6 +24,7 @@ import {
 import DatePicker from "./DatePicker";
 import AttachmentCount from "./AttachmentCount";
 import Lightbox from "./Lightbox";
+import ScreenshotThumbnail from "./ScreenshotThumbnail";
 import {
   Button,
   ConfirmDialog,
@@ -472,6 +473,7 @@ export default function NoteForm() {
             />
             <button
               type="button"
+              data-screenshot-upload
               onClick={() => fileRef.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault();
@@ -507,61 +509,23 @@ export default function NoteForm() {
             {d.images.length > 0 && (
               <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
                 <AnimatePresence initial={false}>
-                  {d.images.map((src, i) => {
-                    const isLoading = loading.includes(src);
-                    return (
-                      <motion.div
-                        key={src}
-                        layout
-                        initial={{ opacity: 0, scale: 0.85 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.85 }}
-                        transition={spring}
-                        className="relative aspect-[4/3] overflow-hidden rounded-[12px] border border-line bg-subtle"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => !isLoading && setLightbox(i)}
-                          className="size-full"
-                          aria-label={`Open image ${i + 1}`}
-                        >
-                          <img
-                            src={src}
-                            alt=""
-                            className={cx(
-                              "size-full object-cover transition-opacity duration-300",
-                              isLoading ? "opacity-0" : "opacity-100",
-                            )}
-                          />
-                        </button>
-                        {isLoading && (
-                          <div className="absolute inset-0 overflow-hidden bg-subtle">
-                            <motion.div
-                              className="absolute inset-y-0 w-2/3 bg-gradient-to-r from-transparent via-fg/[0.07] to-transparent"
-                              initial={{ x: "-100%" }}
-                              animate={{ x: "200%" }}
-                              transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
-                            />
-                          </div>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            set(
-                              "images",
-                              d.images.filter((x) => x !== src),
-                            )
-                          }
-                          aria-label={`Remove image ${i + 1}`}
-                          className="press absolute top-0 right-0 flex size-11 items-start justify-end p-1.5"
-                        >
-                          <span className="flex size-6 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur">
-                            <X className="size-3.5" />
-                          </span>
-                        </button>
-                      </motion.div>
-                    );
-                  })}
+                  {d.images.map((src, i) => (
+                    <ScreenshotThumbnail
+                      key={src}
+                      src={src}
+                      position={i + 1}
+                      total={d.images.length}
+                      context={d.title.trim() || "this note"}
+                      loading={loading.includes(src)}
+                      onOpen={() => setLightbox(i)}
+                      onRemove={() =>
+                        set(
+                          "images",
+                          d.images.filter((image) => image !== src),
+                        )
+                      }
+                    />
+                  ))}
                 </AnimatePresence>
               </div>
             )}
@@ -629,7 +593,7 @@ export default function NoteForm() {
           Save note
         </Button>
       </div>
-      <Lightbox images={d.images} index={lightbox} onChange={setLightbox} />
+      <Lightbox images={d.images} index={noteForm.open ? lightbox : null} onChange={setLightbox} />
       <ConfirmDialog
         open={noteForm.open && confirmDiscard}
         title="Discard changes?"

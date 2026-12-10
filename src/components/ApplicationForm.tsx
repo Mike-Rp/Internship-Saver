@@ -34,6 +34,8 @@ import {
   selectScreenshots,
 } from "../lib/screenshots";
 import DatePicker from "./DatePicker";
+import Lightbox from "./Lightbox";
+import ScreenshotThumbnail from "./ScreenshotThumbnail";
 import AttachmentCount from "./AttachmentCount";
 import { useIsMobile, useStore } from "../lib/store";
 import { LinkPreview } from "./NoteForm";
@@ -125,6 +127,7 @@ export default function ApplicationForm() {
   const [dropping, setDropping] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [lightbox, setLightbox] = useState<number | null>(null);
   const snapshot = useRef("");
   const fileRef = useRef<HTMLInputElement>(null);
   const imageList = useRef<string[]>([]);
@@ -143,6 +146,7 @@ export default function ApplicationForm() {
     setDir(1);
     setErrors({});
     setSaved(false);
+    setLightbox(null);
     setImageError("");
     submission.reset();
     setConfirmDiscard(false);
@@ -368,9 +372,10 @@ export default function ApplicationForm() {
                   setDropping={setDropping}
                   onDrop={onDrop}
                   onPick={() => fileRef.current?.click()}
+                  onOpen={setLightbox}
                 />
               )}
-              {step === 4 && <StepReview d={d} onEdit={goTo} />}
+              {step === 4 && <StepReview d={d} onEdit={goTo} onOpen={setLightbox} />}
             </motion.div>
           </AnimatePresence>
           <input
@@ -464,6 +469,7 @@ export default function ApplicationForm() {
           closeForm();
         }}
       />
+      <Lightbox images={d.images} index={form.open ? lightbox : null} onChange={setLightbox} />
     </Surface>
   );
 }
@@ -862,6 +868,7 @@ function StepDetails({
   setDropping,
   onDrop,
   onPick,
+  onOpen,
 }: {
   d: Draft;
   set: SetFn;
@@ -871,6 +878,7 @@ function StepDetails({
   setDropping: (v: boolean) => void;
   onDrop: (e: DragEvent) => void;
   onPick: () => void;
+  onOpen: (index: number) => void;
 }) {
   return (
     <div className="flex flex-col gap-5">
@@ -888,6 +896,7 @@ function StepDetails({
         <AttachmentCount count={d.images.length} limit={APPLICATION_ATTACHMENT_LIMIT} />
         <button
           type="button"
+          data-screenshot-upload
           onClick={onPick}
           onDragOver={(e) => (e.preventDefault(), setDropping(true))}
           onDragLeave={() => setDropping(false)}
@@ -915,54 +924,23 @@ function StepDetails({
         {d.images.length > 0 && (
           <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
             <AnimatePresence initial={false}>
-              {d.images.map((src, i) => {
-                const isLoading = loading.includes(src);
-                return (
-                  <motion.div
-                    key={src}
-                    layout
-                    initial={{ opacity: 0, scale: 0.85 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.85 }}
-                    transition={spring}
-                    className="relative aspect-[4/3] overflow-hidden rounded-[12px] border border-line bg-subtle"
-                  >
-                    <img
-                      src={src}
-                      alt={`Attachment ${i + 1}`}
-                      className={cx(
-                        "size-full object-cover transition-opacity duration-300",
-                        isLoading ? "opacity-0" : "opacity-100",
-                      )}
-                    />
-                    {isLoading && (
-                      <div className="absolute inset-0 overflow-hidden bg-subtle">
-                        <motion.div
-                          className="absolute inset-y-0 w-2/3 bg-gradient-to-r from-transparent via-fg/[0.07] to-transparent"
-                          initial={{ x: "-100%" }}
-                          animate={{ x: "200%" }}
-                          transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
-                        />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        set(
-                          "images",
-                          d.images.filter((x) => x !== src),
-                        )
-                      }
-                      aria-label={`Remove image ${i + 1}`}
-                      className="press absolute top-0 right-0 flex size-11 items-start justify-end p-1.5"
-                    >
-                      <span className="flex size-6 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur">
-                        <X className="size-3.5" />
-                      </span>
-                    </button>
-                  </motion.div>
-                );
-              })}
+              {d.images.map((src, i) => (
+                <ScreenshotThumbnail
+                  key={src}
+                  src={src}
+                  position={i + 1}
+                  total={d.images.length}
+                  context={d.company || "this application"}
+                  loading={loading.includes(src)}
+                  onOpen={() => onOpen(i)}
+                  onRemove={() =>
+                    set(
+                      "images",
+                      d.images.filter((image) => image !== src),
+                    )
+                  }
+                />
+              ))}
             </AnimatePresence>
           </div>
         )}
@@ -1008,7 +986,15 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-function StepReview({ d, onEdit }: { d: Draft; onEdit: (s: number) => void }) {
+function StepReview({
+  d,
+  onEdit,
+  onOpen,
+}: {
+  d: Draft;
+  onEdit: (s: number) => void;
+  onOpen: (index: number) => void;
+}) {
   return (
     <div className="overflow-hidden rounded-[20px] border border-line">
       <ReviewSection title="The role" step={0} onEdit={onEdit}>
@@ -1071,17 +1057,16 @@ function StepReview({ d, onEdit }: { d: Draft; onEdit: (s: number) => void }) {
         {d.images.length > 0 && (
           <div className="mt-3 flex gap-1.5">
             {d.images.slice(0, 4).map((src, i) => (
-              <div
+              <ScreenshotThumbnail
                 key={src + i}
-                className="relative aspect-[4/3] w-[72px] overflow-hidden rounded-[10px] border border-line bg-subtle"
-              >
-                <img src={src} alt="" className="size-full object-cover" />
-                {i === 3 && d.images.length > 4 && (
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-xs font-semibold text-white">
-                    +{d.images.length - 4}
-                  </span>
-                )}
-              </div>
+                src={src}
+                position={i + 1}
+                total={d.images.length}
+                context={d.company || "this application"}
+                className="w-[72px] shrink-0"
+                onOpen={() => onOpen(i)}
+                badge={i === 3 && d.images.length > 4 ? `+${d.images.length - 4}` : undefined}
+              />
             ))}
           </div>
         )}

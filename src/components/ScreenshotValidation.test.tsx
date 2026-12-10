@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ApplicationForm from "./ApplicationForm";
 import NoteForm from "./NoteForm";
@@ -65,6 +65,54 @@ afterEach(() => {
 
 describe("validation before screenshot preview creation", () => {
   it.each(["note", "application"])(
+    "opens and removes existing screenshots with accessible controls in the %s form",
+    async (kind) => {
+      const images = ["https://storage.example/screenshot"];
+      if (kind === "note") {
+        mocks.store.noteForm = { open: true, id: "existing" };
+        mocks.store.notes = [
+          {
+            id: "existing",
+            title: "Existing note",
+            platform: "other",
+            body: "",
+            links: [],
+            images,
+            reminder: false,
+            status: "toapply",
+            pinned: false,
+            createdAt: 0,
+          },
+        ];
+      } else
+        mocks.store.form = {
+          open: true,
+          id: null,
+          prefill: { company: "Company", role: "Intern", platform: "other", images },
+        };
+      render(kind === "note" ? <NoteForm /> : <ApplicationForm />);
+      if (kind === "application") {
+        const form = screen.getByRole("dialog").querySelector("form")!;
+        for (let step = 0; step < 3; step++) fireEvent.submit(form);
+        await screen.findByLabelText(/Notes/);
+      }
+      const context = kind === "note" ? "Existing note" : "Company";
+      fireEvent.click(
+        screen.getByRole("button", { name: `Open screenshot 1 of 1 for ${context}` }),
+      );
+      expect(screen.getByRole("dialog", { name: "Image viewer" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Close image" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "Image viewer" })).toBeNull(),
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: `Remove screenshot 1 of 1 for ${context}` }),
+      );
+      expect(screen.getByText(`0 / ${kind === "note" ? 12 : 8} attachments`)).toBeTruthy();
+    },
+  );
+
+  it.each(["note", "application"])(
     "shows the %s count and allocates previews only for remaining slots",
     async (kind) => {
       const limit = kind === "note" ? 12 : 8;
@@ -114,7 +162,7 @@ describe("validation before screenshot preview creation", () => {
       fireEvent.change(picker, { target: { files: [valid()] } });
       expect(mocks.create).toHaveBeenCalledTimes(1);
       expect(screen.getByRole("alert").textContent).toContain("Skipped 1 extra image");
-      fireEvent.click(screen.getByRole("button", { name: "Remove image 1" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Remove screenshot 1 of/ }));
       expect(screen.getByText(`${limit - 1} / ${limit} attachments`)).toBeTruthy();
       mocks.create.mockReturnValueOnce("blob:replacement");
       fireEvent.change(picker, { target: { files: [valid()] } });

@@ -1,6 +1,7 @@
 import { Ban, CalendarClock, Copy, ExternalLink, MapPin, Pencil, Trash, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import Lightbox from "./Lightbox";
+import ScreenshotThumbnail from "./ScreenshotThumbnail";
 import ApplicationTimeline from "./ApplicationTimeline";
 import { formatDate, SETUP_META, STATUS_META, type Application } from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
@@ -156,17 +157,14 @@ function DetailBody({ app }: { app: Application }) {
             </h3>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {app.images.map((src, i) => (
-                <button
-                  key={src}
-                  onClick={() => setLightbox(i)}
-                  className="press aspect-[4/3] overflow-hidden rounded-[14px] border border-line bg-subtle hover:opacity-90"
-                >
-                  <img
-                    src={src}
-                    alt={`${app.company} attachment ${i + 1}`}
-                    className="size-full object-cover"
-                  />
-                </button>
+                <ScreenshotThumbnail
+                  key={src + i}
+                  src={src}
+                  position={i + 1}
+                  total={app.images.length}
+                  context={app.company}
+                  onOpen={() => setLightbox(i)}
+                />
               ))}
             </div>
           </section>
