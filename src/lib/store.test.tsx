@@ -2,6 +2,7 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Application } from "./data";
+import { SEED_NOTES } from "./notes";
 import type { Workspace } from "./workspace";
 import { StoreProvider, useStore } from "./store";
 
@@ -92,6 +93,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("saved workspace", () => {
+  it("preserves note identity and creation time during edits", async () => {
+    const note = { ...SEED_NOTES[0], id: "one", createdAt: 123 };
+    mocks.load.mockResolvedValue({ ...empty("alice"), notes: [note] });
+    await signIn("alice");
+    await act(async () => {
+      await store.updateNote("one", { id: "spoof", createdAt: 999, title: "Updated" });
+    });
+    expect(store.notes[0]).toMatchObject({ id: "one", createdAt: 123, title: "Updated" });
+  });
   it("does not bypass login for direct app links", async () => {
     await waitFor(() => expect(store.route).toBe("login"));
     expect(store.user).toBeNull();

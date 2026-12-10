@@ -350,7 +350,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         (await perform(async (current) => {
           const item = current.notes.find((n) => n.id === id);
           if (!item) throw new Error("This note no longer exists. Refresh your workspace.");
-          const saved = await saveRecord("notes", { ...item, ...patch, id }, current.ownerId);
+          const saved = await saveRecord(
+            "notes",
+            { ...item, ...patch, id, createdAt: item.createdAt },
+            current.ownerId,
+          );
           commit({ ...current, notes: current.notes.map((n) => (n.id === id ? saved : n)) });
           return true;
         })) === true
