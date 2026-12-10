@@ -1,4 +1,4 @@
-import type { Application } from "./data";
+import { PLATFORM_META, SETUP_META, STATUS_META, type Application } from "./data";
 
 // Quoting protects separators; a leading apostrophe prevents spreadsheet formulas.
 export function csvCell(value: string | number | undefined) {
@@ -28,10 +28,10 @@ export function applicationsCsv(apps: Application[]) {
   const rows = apps.map((app) => [
     app.company,
     app.role,
-    app.status,
-    app.setup,
+    STATUS_META[app.status].label,
+    SETUP_META[app.setup],
     app.location,
-    app.platform,
+    PLATFORM_META[app.platform].label,
     app.dateApplied,
     app.contactEmail,
     app.link,
