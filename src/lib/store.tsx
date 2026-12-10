@@ -471,14 +471,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           commit({ ...current, apps: current.apps.map((a) => (a.id === id ? saved : a)) });
           return true;
         })) === true,
-      setGoal: async (n) =>
-        (await perform(async (current) => {
-          const profile = await saveProfile(current.ownerId, {
-            goal: Math.max(5, Math.min(60, n)),
-          });
-          commit({ ...current, profile });
-          return true;
-        })) === true,
+      setGoal: async (n) => {
+        if (!Number.isFinite(n)) return false;
+        return (
+          (await perform(async (current) => {
+            const profile = await saveProfile(current.ownerId, {
+              goal: Math.max(5, Math.min(60, Math.round(n))),
+            });
+            commit({ ...current, profile });
+            return true;
+          })) === true
+        );
+      },
       dismissFollowUp: async (id) =>
         (await perform(async (current) => {
           const profile = await saveProfile(current.ownerId, {

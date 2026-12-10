@@ -93,6 +93,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("saved workspace", () => {
+  it("rejects nonfinite monthly goals and persists whole-number targets", async () => {
+    await signIn("alice");
+    await act(async () => {
+      expect(await store.setGoal(NaN)).toBe(false);
+      expect(await store.setGoal(Infinity)).toBe(false);
+    });
+    expect(mocks.profile).not.toHaveBeenCalled();
+    await act(async () => {
+      expect(await store.setGoal(12.8)).toBe(true);
+    });
+    expect(store.goal).toBe(13);
+  });
   it("does not reset manual progress or write again when selecting the current status", async () => {
     mocks.load.mockResolvedValue({
       ...empty("alice"),
