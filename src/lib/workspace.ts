@@ -10,6 +10,7 @@ import {
 import { trimApplication, trimNote } from "./trimFields";
 import { normalizeHttpUrl } from "./urls";
 import mapConcurrent from "./mapConcurrent";
+import { normalizeProfile } from "./profile";
 
 export interface Profile {
   id: string;
@@ -177,9 +178,7 @@ export async function loadWorkspace(ownerId: string): Promise<Workspace> {
     rows<Note>("notes", ownerId),
   ]);
   if (profile.error) throw profile.error;
-  if (!profile.data || profile.data.id !== ownerId)
-    throw new Error("Your workspace profile was unavailable. Please try again.");
-  return { ownerId, profile: profile.data as Profile, apps, notes };
+  return { ownerId, profile: normalizeProfile(profile.data, ownerId), apps, notes };
 }
 
 export async function saveRecord<T extends Application | Note>(
@@ -265,5 +264,5 @@ export async function saveProfile(ownerId: string, patch: Partial<Omit<Profile, 
     .select("id,name,goal,dismissed")
     .single();
   if (error) throw error;
-  return data as Profile;
+  return normalizeProfile(data, ownerId);
 }
