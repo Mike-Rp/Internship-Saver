@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { ArrowRight, Check, ExternalLink, Pencil, Pin, Trash, X, BellRing } from "lucide-react";
 import { useEffect, useState } from "react";
-import { deadlineInfo, previewFor, type Note } from "../lib/notes";
+import { deadlineInfo, normalizeUrl, previewFor, type Note } from "../lib/notes";
 import { originFrom, useStore } from "../lib/store";
 import Lightbox from "./Lightbox";
 import ScreenshotThumbnail from "./ScreenshotThumbnail";
@@ -133,7 +133,7 @@ function Body({ note }: { note: Note }) {
                         {l.label && <p className="truncate text-xs text-muted">{p.domain}</p>}
                       </div>
                       <a
-                        href={l.url}
+                        href={normalizeUrl(l.url) || undefined}
                         target="_blank"
                         rel="noreferrer"
                         className="press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] border border-line bg-card px-3.5 text-sm font-medium hover:bg-subtle"

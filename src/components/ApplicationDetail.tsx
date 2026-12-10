@@ -11,6 +11,7 @@ import {
   type Application,
 } from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
+import { normalizeHttpUrl } from "../lib/urls";
 import {
   Button,
   CompanyLogo,
@@ -50,6 +51,7 @@ function DetailBody({ app }: { app: Application }) {
   const { closeDetail, setStatus, deleteApp, toast, openForm, updateApp, saving } = useStore();
   const [confirm, setConfirm] = useState(false);
   const [lightbox, setLightbox] = useState<number | null>(null);
+  const jobUrl = normalizeHttpUrl(app.link ?? "");
 
   const copy = async (text: string) => {
     try {
@@ -188,9 +190,9 @@ function DetailBody({ app }: { app: Application }) {
               </Button>
             </div>
           )}
-          {app.link && (
+          {jobUrl && (
             <a
-              href={app.link.startsWith("http") ? app.link : `https://${app.link}`}
+              href={jobUrl}
               target="_blank"
               rel="noreferrer"
               className="press flex min-h-[56px] items-center gap-3 rounded-[16px] border border-line px-4 hover:bg-fg/[0.03]"
@@ -198,7 +200,7 @@ function DetailBody({ app }: { app: Application }) {
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-muted">Job post</p>
                 <p className="truncate text-[15px] font-medium">
-                  {app.link.replace(/^https?:\/\//, "")}
+                  {jobUrl.replace(/^https?:\/\//, "")}
                 </p>
               </div>
               <ExternalLink className="size-4 shrink-0 text-muted" />

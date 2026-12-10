@@ -600,7 +600,7 @@ function NoteCard({
               return (
                 <a
                   key={l.id}
-                  href={l.url}
+                  href={normalizeUrl(l.url) || undefined}
                   target="_blank"
                   rel="noreferrer"
                   onClick={(e) => e.stopPropagation()}

@@ -1,4 +1,5 @@
 import { isoDaysAgo, mockShot, type Platform } from "./data";
+import { normalizeHttpUrl } from "./urls";
 
 export type NotePlatform = Platform | "website";
 export type NoteStatus = "toapply" | "applied";
@@ -45,14 +46,14 @@ export const NOTE_PLATFORMS: NotePlatform[] = [
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export function isUrl(s: string) {
-  const t = s.trim();
-  return /^mailto:\S+@\S+$/i.test(t) || /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(t);
+  return Boolean(normalizeUrl(s));
 }
 
 export function normalizeUrl(s: string) {
   const t = s.trim();
-  if (/^mailto:/i.test(t) || /^https?:\/\//i.test(t)) return t;
-  return `https://${t}`;
+  // Notes also support email contacts; job-post fields accept HTTP(S) only.
+  if (/^mailto:[^\s@]+@[^\s@]+$/i.test(t) && !/[\u0000-\u001f\u007f]/.test(t)) return t;
+  return normalizeHttpUrl(t) ?? "";
 }
 
 const KNOWN: { test: RegExp; site: string; platform: NotePlatform }[] = [

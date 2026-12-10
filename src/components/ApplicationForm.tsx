@@ -25,7 +25,7 @@ import {
   type Platform,
   type Setup,
 } from "../lib/data";
-import { isUrl, normalizeUrl } from "../lib/notes";
+import { normalizeHttpUrl } from "../lib/urls";
 import useImagePreviews from "../lib/useImagePreviews";
 import useSubmissionGuard from "../lib/useSubmissionGuard";
 import {
@@ -110,7 +110,8 @@ function validateStep(step: number, x: Draft) {
       if (!x.contactEmail?.trim()) e.contactEmail = "Add the email you sent it to.";
       else if (!/^\S+@\S+\.\S+$/.test(x.contactEmail))
         e.contactEmail = "That email looks incomplete.";
-    } else if (x.link && !isUrl(x.link)) e.link = "That link looks incomplete.";
+    } else if (x.link?.trim() && !normalizeHttpUrl(x.link))
+      e.link = "Enter a valid HTTP or HTTPS job link.";
   }
   return e;
 }
@@ -201,7 +202,10 @@ export default function ApplicationForm() {
       company: d.company.trim(),
       role: d.role.trim(),
       contactEmail: d.platform === "email" ? d.contactEmail : undefined,
-      link: d.platform === "email" || !d.link?.trim() ? undefined : normalizeUrl(d.link),
+      link:
+        d.platform === "email" || !d.link?.trim()
+          ? undefined
+          : (normalizeHttpUrl(d.link) ?? undefined),
       rejectionReason: d.status === "rejected" ? d.rejectionReason : undefined,
       followUp: d.followUp || undefined,
       timeline: timelineForStatus(
@@ -703,7 +707,7 @@ function StepPlatform({
               />
             </Field>
             <AnimatePresence initial={false}>
-              {d.link && isUrl(d.link) && (
+              {d.link && normalizeHttpUrl(d.link) && (
                 <motion.div
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }}
