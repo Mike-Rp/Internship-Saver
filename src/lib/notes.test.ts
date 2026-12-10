@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deadlineInfo, previewFor } from "./notes";
+import { deadlineInfo, previewFor, uid } from "./notes";
 
 afterEach(() => vi.useRealTimers());
+it("uses collision-resistant note and link identifiers", () => {
+  const first = uid(),
+    second = uid();
+  expect(first).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i);
+  expect(second).not.toBe(first);
+});
 describe("link platform detection", () => {
   it("uses the destination hostname, not platform names in paths or queries", () => {
     expect(previewFor("https://example.com/linkedin.com?via=facebook.com").platform).toBe(
