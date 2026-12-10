@@ -164,7 +164,7 @@ export function RingGauge({
   );
 }
 
-/** 12 weeks × 7 days activity squares. Real events plus deterministic dummy browsing activity. */
+/** Activity squares from recorded timeline events. */
 export function Heatmap({ apps, weeks = 14 }: { apps: Application[]; weeks?: number }) {
   const cells = useMemo(() => {
     const counts = new Map<string, number>();
@@ -223,7 +223,7 @@ export function Heatmap({ apps, weeks = 14 }: { apps: Application[]; weeks?: num
 }
 
 export function PlatformBars({ apps, height = 168 }: { apps: Application[]; height?: number }) {
-  const platforms: Platform[] = ["jobstreet", "linkedin", "facebook", "email"];
+  const platforms: Platform[] = ["jobstreet", "linkedin", "facebook", "email", "other"];
   const counts = platforms.map((p) => apps.filter((a) => a.platform === p).length);
   const total = Math.max(1, apps.length);
   const max = Math.max(1, ...counts);
@@ -231,7 +231,7 @@ export function PlatformBars({ apps, height = 168 }: { apps: Application[]; heig
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true });
   return (
-    <div ref={ref} className="grid grid-cols-4 gap-2.5">
+    <div ref={ref} className="grid grid-cols-5 gap-2.5">
       {platforms.map((p, i) => {
         const hi = i === top;
         const pct = Math.round((counts[i] / total) * 100);
@@ -252,19 +252,25 @@ export function PlatformBars({ apps, height = 168 }: { apps: Application[]; heig
                   hi ? "bg-accent" : "hatch",
                 )}
                 initial={{ height: 0 }}
-                animate={inView ? { height: `${Math.max(14, (counts[i] / max) * 92)}%` } : {}}
+                animate={
+                  inView
+                    ? { height: counts[i] ? `${Math.max(14, (counts[i] / max) * 92)}%` : "0%" }
+                    : {}
+                }
                 transition={{ type: "spring", bounce: 0, duration: 0.9, delay: 0.15 + i * 0.08 }}
               >
-                <span
-                  className={cx(
-                    "absolute top-2 left-1/2 flex h-6 min-w-8 -translate-x-1/2 items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums",
-                    hi
-                      ? "bg-[#141414] text-white"
-                      : "bg-card text-fg shadow-[0_1px_2px_rgb(0_0_0/0.08)]",
-                  )}
-                >
-                  {counts[i]}
-                </span>
+                {counts[i] > 0 && (
+                  <span
+                    className={cx(
+                      "absolute top-2 left-1/2 flex h-6 min-w-8 -translate-x-1/2 items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums",
+                      hi
+                        ? "bg-[#141414] text-white"
+                        : "bg-card text-fg shadow-[0_1px_2px_rgb(0_0_0/0.08)]",
+                    )}
+                  >
+                    {counts[i]}
+                  </span>
+                )}
               </motion.div>
             </div>
             <span
