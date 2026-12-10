@@ -6,6 +6,7 @@ import {
   useRef,
   type RefObject,
 } from "react";
+import { acquireBodyScrollLock } from "./bodyScrollLock";
 
 export const DialogDepthContext = createContext(0);
 
@@ -21,7 +22,6 @@ type Layer = {
 
 const layers: Layer[] = [];
 let order = 0;
-let previousOverflow = "";
 
 function topLayer() {
   return layers.reduce<Layer | undefined>(
@@ -177,9 +177,8 @@ export default function useDialogFocus({
       last: null,
     };
     sessionRestore.current = layer.restore;
+    const releaseScrollLock = acquireBodyScrollLock();
     if (!layers.length) {
-      previousOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
       window.addEventListener("keydown", keydown);
       document.addEventListener("focusin", focusin, true);
     }
@@ -202,8 +201,8 @@ export default function useDialogFocus({
       node.setAttribute("aria-hidden", "true");
       node.setAttribute("aria-modal", "false");
       syncLayers();
+      releaseScrollLock();
       if (!layers.length) {
-        document.body.style.overflow = previousOverflow;
         window.removeEventListener("keydown", keydown);
         document.removeEventListener("focusin", focusin, true);
       }

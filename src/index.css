@@ -72,6 +72,10 @@
     line-height: 1.55;
     font-feature-settings: 'cv11', 'ss01';
   }
+  /* Overlay the current overflow setting; releasing a modal must not restore stale styles. */
+  body[data-dialog-scroll-locked] {
+    overflow: hidden !important;
+  }
   h1,
   h2,
   h3 {

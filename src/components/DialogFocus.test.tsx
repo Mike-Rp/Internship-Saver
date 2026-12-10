@@ -20,6 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   expect(document.body.style.overflow).toBe("auto");
+  expect(document.body.hasAttribute("data-dialog-scroll-locked")).toBe(false);
   document.body.style.overflow = "";
 });
 
@@ -106,7 +107,67 @@ function Nested({
   );
 }
 
+function ScrollStack({
+  first = true,
+  second = true,
+  viewer = true,
+}: {
+  first?: boolean;
+  second?: boolean;
+  viewer?: boolean;
+}) {
+  return (
+    <>
+      <Surface open={first} label="First dialog" onClose={() => {}} z={60}>
+        <button>First control</button>
+      </Surface>
+      <Surface open={second} label="Second dialog" onClose={() => {}} z={70}>
+        <button>Second control</button>
+      </Surface>
+      <Lightbox
+        images={["https://example.com/one.png"]}
+        index={viewer ? 0 : null}
+        onChange={() => {}}
+      />
+    </>
+  );
+}
+
 describe("shared modal focus", () => {
+  it.each([
+    ["first", "second", "viewer"],
+    ["first", "viewer", "second"],
+    ["second", "first", "viewer"],
+    ["second", "viewer", "first"],
+    ["viewer", "first", "second"],
+    ["viewer", "second", "first"],
+  ] as const)(
+    "locks overlapping dialogs and viewers until the final close: %s, %s, %s",
+    (...order) => {
+      const state = { first: true, second: true, viewer: true };
+      const view = render(<ScrollStack {...state} />);
+      expect(document.body.hasAttribute("data-dialog-scroll-locked")).toBe(true);
+      order.forEach((key, index) => {
+        state[key] = false;
+        view.rerender(<ScrollStack {...state} />);
+        expect(document.body.hasAttribute("data-dialog-scroll-locked")).toBe(index < 2);
+        expect(document.body.style.overflow).toBe("auto");
+      });
+    },
+  );
+
+  it("cleans up all scroll locks when an overlapping modal tree unmounts in Strict Mode", () => {
+    const view = render(
+      <StrictMode>
+        <ScrollStack />
+      </StrictMode>,
+    );
+    expect(document.body.hasAttribute("data-dialog-scroll-locked")).toBe(true);
+    view.unmount();
+    expect(document.body.hasAttribute("data-dialog-scroll-locked")).toBe(false);
+    expect(document.body.style.overflow).toBe("auto");
+  });
+
   it.each(["modal", "panel", "mobile"])(
     "moves focus inside, wraps Tab both ways and restores the trigger for a %s",
     (variant) => {
@@ -157,7 +218,7 @@ describe("shared modal focus", () => {
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(document.activeElement).toBe(trigger);
     expect(parent.hasAttribute("inert")).toBe(false);
-    expect(document.body.style.overflow).toBe("hidden");
+    expect(document.body.hasAttribute("data-dialog-scroll-locked")).toBe(true);
     fireEvent.keyDown(trigger, { key: "Escape", repeat: true });
     expect(screen.getByRole("dialog", { name: "Editor" })).toBeTruthy();
     fireEvent.keyDown(trigger, { key: "Escape" });
@@ -223,7 +284,7 @@ describe("shared modal focus", () => {
     view.rerender(<Nested removeParent />);
     const viewer = screen.getByRole("dialog", { name: "Image viewer" });
     expect(viewer.contains(document.activeElement)).toBe(true);
-    expect(document.body.style.overflow).toBe("hidden");
+    expect(document.body.hasAttribute("data-dialog-scroll-locked")).toBe(true);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(document.activeElement).toBe(trigger);
     expect(document.body.style.overflow).toBe("auto");
