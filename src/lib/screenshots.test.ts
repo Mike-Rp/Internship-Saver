@@ -7,6 +7,15 @@ import {
 } from "./screenshots";
 
 describe("screenshot validation", () => {
+  it("does not allocate slots from nonfinite or fractional counts", () => {
+    const files = [
+      new File(["image"], "one.png", { type: "image/png" }),
+      new File(["image"], "two.png", { type: "image/png" }),
+    ];
+    expect(selectScreenshots(files, NaN, 8).accepted).toEqual([]);
+    expect(selectScreenshots(files, 0, Infinity).accepted).toEqual([]);
+    expect(selectScreenshots(files, 0.1, 2.9).accepted).toHaveLength(1);
+  });
   it("rejects empty image files before creating a preview", () => {
     const result = validateScreenshots([new File([], "empty.png", { type: "image/png" })]);
     expect(result.accepted).toEqual([]);

@@ -34,10 +34,12 @@ export function validateScreenshots(files: File[]) {
 /** Reserve only available slots before callers allocate previews. */
 export function selectScreenshots(files: File[], currentCount: number, limit: number) {
   const result = validateScreenshots(files);
-  const accepted = result.accepted.slice(0, Math.max(0, limit - currentCount));
+  const cap = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 0;
+  const used = Number.isFinite(currentCount) ? Math.max(0, Math.ceil(currentCount)) : cap;
+  const accepted = result.accepted.slice(0, Math.max(0, cap - used));
   const skipped = result.accepted.length - accepted.length;
   const limitError = skipped
-    ? `Skipped ${skipped} extra ${skipped === 1 ? "image" : "images"}. The limit is ${limit} attachments; remove an image to add another.`
+    ? `Skipped ${skipped} extra ${skipped === 1 ? "image" : "images"}. The limit is ${cap} attachments; remove an image to add another.`
     : "";
   return { accepted, error: [result.error, limitError].filter(Boolean).join(" ") };
 }
