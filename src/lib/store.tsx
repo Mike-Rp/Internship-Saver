@@ -457,6 +457,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         (await perform(async (current) => {
           const item = current.apps.find((a) => a.id === id);
           if (!item) throw new Error("This application no longer exists.");
+          if (item.status === status) return true;
           const saved = await saveRecord(
             "applications",
             {

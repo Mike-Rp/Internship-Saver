@@ -93,6 +93,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("saved workspace", () => {
+  it("does not reset manual progress or write again when selecting the current status", async () => {
+    mocks.load.mockResolvedValue({
+      ...empty("alice"),
+      apps: [{ ...application, id: "one", status: "applied", progress: 72 }],
+    });
+    await signIn("alice");
+    await act(async () => {
+      expect(await store.setStatus("one", "applied")).toBe(true);
+    });
+    expect(store.apps[0].progress).toBe(72);
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
   it("preserves note identity and creation time during edits", async () => {
     const note = { ...SEED_NOTES[0], id: "one", createdAt: 123 };
     mocks.load.mockResolvedValue({ ...empty("alice"), notes: [note] });
