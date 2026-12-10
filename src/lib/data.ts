@@ -172,23 +172,23 @@ export function monthlyApplicationCount(apps: readonly Application[], now = new 
 }
 
 export function daysSince(iso: string) {
-  const a = new Date(iso + "T12:00:00");
-  const b = new Date();
-  b.setHours(12, 0, 0, 0);
-  return Math.round((b.getTime() - a.getTime()) / 86400000);
+  const date = parseCalendarDate(iso);
+  return date ? calendarDay(new Date()) - calendarDay(date) : 0;
 }
 
 export function formatDate(
   iso?: string,
   opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" },
 ) {
-  if (!iso) return "—";
-  return new Date(iso + "T12:00:00").toLocaleDateString("en-US", opts);
+  const date = parseCalendarDate(iso);
+  return date ? date.toLocaleDateString("en-US", opts) : "—";
 }
 
 export function relativeDays(iso: string) {
+  if (!parseCalendarDate(iso)) return "—";
   const n = daysSince(iso);
-  if (n <= 0) return "Today";
+  if (n < 0) return `In ${-n} ${n === -1 ? "day" : "days"}`;
+  if (n === 0) return "Today";
   if (n === 1) return "Yesterday";
   return `${n} days ago`;
 }
