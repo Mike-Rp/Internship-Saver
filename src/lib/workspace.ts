@@ -142,6 +142,8 @@ async function rows<T extends Application | Note>(
       .order("id")
       .range(offset, offset + 499);
     if (error) throw error;
+    if (!Array.isArray(data))
+      throw new Error("Workspace records were unavailable. Please try again.");
     const page = await mapConcurrent(data, 4, async (row) => {
       const item = { ...row.data, id: row.id } as T;
       if (table === "applications") {
@@ -175,6 +177,8 @@ export async function loadWorkspace(ownerId: string): Promise<Workspace> {
     rows<Note>("notes", ownerId),
   ]);
   if (profile.error) throw profile.error;
+  if (!profile.data || profile.data.id !== ownerId)
+    throw new Error("Your workspace profile was unavailable. Please try again.");
   return { ownerId, profile: profile.data as Profile, apps, notes };
 }
 
@@ -199,6 +203,7 @@ export async function saveRecord<T extends Application | Note>(
     : database().from(table).update({ data }).eq("id", id).eq("user_id", ownerId);
   const result = await query.select("id").single();
   if (result.error) throw result.error;
+  if (!result.data?.id) throw new Error("The save could not be confirmed. Please try again.");
   // Sign before writing so a signing error cannot misreport a committed insert.
   return { ...item, ...clean, images: previews };
 }

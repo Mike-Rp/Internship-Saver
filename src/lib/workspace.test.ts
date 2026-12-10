@@ -46,6 +46,26 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Supabase repository", () => {
+  it("does not report success for a missing write confirmation", async () => {
+    mocks.from.mockReturnValue(query({ data: null, error: null }));
+    await expect(saveRecord("applications", item, "alice", true)).rejects.toThrow("confirmed");
+  });
+  it("rejects missing data instead of presenting an empty workspace", async () => {
+    mocks.from.mockImplementation((table: string) =>
+      table === "profiles"
+        ? query({ data: { id: "alice" }, error: null })
+        : query({ data: null, error: null }),
+    );
+    await expect(loadWorkspace("alice")).rejects.toThrow("records were unavailable");
+  });
+  it("rejects a profile response for a different owner", async () => {
+    mocks.from.mockImplementation((table: string) =>
+      table === "profiles"
+        ? query({ data: { id: "bob" }, error: null })
+        : query({ data: [], error: null }),
+    );
+    await expect(loadWorkspace("alice")).rejects.toThrow("profile was unavailable");
+  });
   it("uploads concurrent references to the same blob once", async () => {
     const fetchImage = vi.fn(async () => new Response(new Blob(["image"], { type: "image/png" })));
     vi.stubGlobal("fetch", fetchImage);
