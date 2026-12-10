@@ -1,3 +1,5 @@
+import { calendarDay, parseCalendarDate } from "./calendar";
+
 export type Status =
   | "saved"
   | "applied"
@@ -161,8 +163,12 @@ export function applicationDateLabel(status: Status) {
 /** dateApplied is a calendar date, so compare it without converting it to UTC. */
 export function monthlyApplicationCount(apps: readonly Application[], now = new Date()) {
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  return apps.filter((app) => app.status !== "saved" && app.dateApplied.slice(0, 7) === month)
-    .length;
+  return apps.filter(
+    (app) =>
+      app.status !== "saved" &&
+      parseCalendarDate(app.dateApplied) &&
+      app.dateApplied.slice(0, 7) === month,
+  ).length;
 }
 
 export function daysSince(iso: string) {

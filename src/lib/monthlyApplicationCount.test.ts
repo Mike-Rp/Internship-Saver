@@ -6,6 +6,10 @@ function application(dateApplied: string, status: Application["status"] = "appli
 }
 
 describe("monthly application goal", () => {
+  it("ignores impossible dates that happen to have this month's prefix", () => {
+    const invalid = ["2026-12-00", "2026-12-32", "2026-12-01junk"].map((date) => application(date));
+    expect(monthlyApplicationCount(invalid, new Date(2026, 11, 15))).toBe(0);
+  });
   const dates = ["2026-11-30", "2026-12-01", "2026-12-31", "2027-01-01", "2025-12-01"];
   const apps = dates.map((date) => application(date));
 
