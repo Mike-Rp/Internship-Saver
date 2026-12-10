@@ -4,6 +4,7 @@ import { APP_ROUTES, StoreProvider, useStore } from "./lib/store";
 import NoteForm from "./components/NoteForm";
 import NoteDetail from "./components/NoteDetail";
 import AppShell from "./components/AppShell";
+import WorkspaceSkeleton from "./components/WorkspaceSkeleton";
 import ApplicationForm from "./components/ApplicationForm";
 import ApplicationDetail from "./components/ApplicationDetail";
 import { Button, Toaster } from "./components/ui";
@@ -35,21 +36,10 @@ function Routes() {
         <Toaster />
       </>
     );
-  if (inApp && loading)
-    return (
-      <div role="status" className="flex min-h-dvh items-center justify-center text-muted">
-        Loading your workspace…
-      </div>
-    );
+  if (inApp && loading) return <WorkspaceSkeleton />;
   return (
     <>
-      <Suspense
-        fallback={
-          <div role="status" className="flex min-h-dvh items-center justify-center text-muted">
-            Loading workspace…
-          </div>
-        }
-      >
+      <Suspense fallback={<WorkspaceSkeleton />}>
         {route === "landing" && <Landing />}
         {route === "login" && <Login />}
         {route === "access" && <Access />}

@@ -12,6 +12,7 @@ import {
 import { Suspense, useState, type ReactNode } from "react";
 import { originFrom, useMediaQuery, useStore, type Route } from "../lib/store";
 import { cx, IconButton, Logo, LogoMark, spring, ThemeToggle } from "./ui";
+import WorkspaceSkeleton from "./WorkspaceSkeleton";
 
 const NAV: { route: Route; label: string; icon: typeof LayoutDashboard }[] = [
   { route: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -246,13 +247,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileTopBar />
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-5 pb-[calc(env(safe-area-inset-bottom)+104px)] md:px-8 md:pt-10 md:pb-12">
-          <Suspense
-            fallback={
-              <div role="status" className="flex min-h-40 items-center justify-center text-muted">
-                Loading page…
-              </div>
-            }
-          >
+          <Suspense fallback={<WorkspaceSkeleton embedded />}>
             <motion.div
               key={route}
               initial={{ y: 8 }}
