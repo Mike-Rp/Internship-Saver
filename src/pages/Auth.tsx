@@ -89,10 +89,12 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const locked = useRef(false);
   const shake = useAnimationControls();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (locked.current) return;
+    locked.current = true;
     setBusy(true);
     setError("");
     try {
@@ -101,6 +103,7 @@ export function Login() {
       setError(errorMessage(cause));
       shake.start({ x: [0, -6, 6, -4, 4, 0], transition: { duration: 0.35 } });
     } finally {
+      locked.current = false;
       setBusy(false);
     }
   };
@@ -166,6 +169,8 @@ export function Access() {
   const [verifiedCode, setVerifiedCode] = useState<string | null>(null);
   const next = verifiedCode !== null && verifiedCode === code.trim().toUpperCase();
   const [checking, setChecking] = useState(false);
+  const checkingRef = useRef(false);
+  const registeringRef = useRef(false);
   const [codeError, setCodeError] = useState("");
   const request = useRef(0);
   useEffect(
@@ -182,7 +187,8 @@ export function Access() {
   const [busy, setBusy] = useState(false);
   const checkCode = async (e: FormEvent) => {
     e.preventDefault();
-    if (checking || busy || !code.trim()) return;
+    if (checkingRef.current || registeringRef.current || !code.trim()) return;
+    checkingRef.current = true;
     const currentRequest = ++request.current;
     setChecking(true);
     setCodeError("");
@@ -200,16 +206,20 @@ export function Access() {
         setCodeError("We couldn't verify your code. Please try again in a moment.");
       }
     } finally {
-      if (currentRequest === request.current) setChecking(false);
+      if (currentRequest === request.current) {
+        checkingRef.current = false;
+        setChecking(false);
+      }
     }
   };
   const create = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy || checking || !next) return;
+    if (registeringRef.current || checkingRef.current || !next) return;
     if (!name.trim() || password.length < 8) {
       setError("Enter your name and a password with at least 8 characters.");
       return;
     }
+    registeringRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -226,6 +236,7 @@ export function Access() {
           : message,
       );
     } finally {
+      registeringRef.current = false;
       setBusy(false);
     }
   };
@@ -268,6 +279,7 @@ export function Access() {
                 error={codeError}
                 onChange={(e) => {
                   request.current += 1;
+                  checkingRef.current = false;
                   setCode(e.target.value.toUpperCase());
                   setVerifiedCode(null);
                   setChecking(false);
