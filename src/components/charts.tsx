@@ -225,66 +225,73 @@ export function Heatmap({ apps, weeks = 14 }: { apps: Application[]; weeks?: num
 export function PlatformBars({ apps, height = 168 }: { apps: Application[]; height?: number }) {
   const platforms: Platform[] = ["jobstreet", "linkedin", "facebook", "email", "other"];
   const counts = platforms.map((p) => apps.filter((a) => a.platform === p).length);
-  const total = Math.max(1, apps.length);
-  const max = Math.max(1, ...counts);
-  const top = counts.indexOf(max);
+  const total = apps.length;
+  const max = Math.max(0, ...counts);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true });
   return (
-    <div ref={ref} className="grid grid-cols-5 gap-2.5">
-      {platforms.map((p, i) => {
-        const hi = i === top;
-        const pct = Math.round((counts[i] / total) * 100);
-        return (
-          <div key={p} className="flex flex-col items-stretch">
-            <span
-              className={cx(
-                "mb-2 text-xs tabular-nums",
-                hi ? "font-semibold text-fg" : "text-muted",
-              )}
+    <div ref={ref}>
+      {!total && (
+        <p className="mb-4 rounded-[14px] bg-subtle px-3 py-4 text-sm text-muted">
+          No applications yet. Add an application to see where your opportunities come from.
+        </p>
+      )}
+      <ul aria-label="Applications by platform" className="grid grid-cols-5 gap-2">
+        {platforms.map((p, i) => {
+          const hi = max > 0 && counts[i] === max;
+          const pct = total ? Math.round((counts[i] / total) * 100) : null;
+          const label = PLATFORM_META[p].label;
+          return (
+            <li
+              key={p}
+              aria-label={`${label}: ${counts[i]} ${counts[i] === 1 ? "application" : "applications"}${pct === null ? "; no data yet" : ` (${pct}%)`}`}
+              className="min-w-0"
             >
-              {pct}%
-            </span>
-            <div className="relative overflow-hidden rounded-[14px] bg-subtle" style={{ height }}>
-              <motion.div
-                className={cx(
-                  "absolute inset-x-0 bottom-0 rounded-[14px]",
-                  hi ? "bg-accent" : "hatch",
-                )}
-                initial={{ height: 0 }}
-                animate={
-                  inView
-                    ? { height: counts[i] ? `${Math.max(14, (counts[i] / max) * 92)}%` : "0%" }
-                    : {}
-                }
-                transition={{ type: "spring", bounce: 0, duration: 0.9, delay: 0.15 + i * 0.08 }}
-              >
-                {counts[i] > 0 && (
-                  <span
+              <div aria-hidden="true" className="flex flex-col items-stretch">
+                <span className="text-center text-sm font-semibold tabular-nums">{counts[i]}</span>
+                <span
+                  className={cx(
+                    "mb-2 text-center text-[11px] tabular-nums",
+                    hi ? "font-semibold text-fg" : "text-muted",
+                  )}
+                >
+                  {pct === null ? "—" : `${pct}%`}
+                </span>
+                <div
+                  className="relative overflow-hidden rounded-[14px] bg-subtle"
+                  style={{ height }}
+                >
+                  <motion.div
                     className={cx(
-                      "absolute top-2 left-1/2 flex h-6 min-w-8 -translate-x-1/2 items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums",
-                      hi
-                        ? "bg-[#141414] text-white"
-                        : "bg-card text-fg shadow-[0_1px_2px_rgb(0_0_0/0.08)]",
+                      "absolute inset-x-0 bottom-0 rounded-[14px]",
+                      hi ? "bg-accent" : "hatch",
                     )}
-                  >
-                    {counts[i]}
-                  </span>
-                )}
-              </motion.div>
-            </div>
-            <span
-              className={cx(
-                "mt-2 flex items-center justify-center gap-1 text-xs",
-                hi ? "font-semibold text-fg" : "text-muted",
-              )}
-            >
-              <PlatformIcon platform={p} className="size-3.5 shrink-0" />
-              <span className="truncate">{PLATFORM_META[p].label}</span>
-            </span>
-          </div>
-        );
-      })}
+                    initial={{ height: 0 }}
+                    animate={
+                      inView ? { height: counts[i] ? `${(counts[i] / max) * 92}%` : "0%" } : {}
+                    }
+                    transition={{
+                      type: "spring",
+                      bounce: 0,
+                      duration: 0.9,
+                      delay: 0.15 + i * 0.08,
+                    }}
+                  />
+                </div>
+                <span
+                  className={cx(
+                    "mt-2 flex flex-col items-center justify-center gap-1 text-center text-[11px]",
+                    hi ? "font-semibold text-fg" : "text-muted",
+                  )}
+                >
+                  <PlatformIcon platform={p} className="size-3.5 shrink-0" />
+                  <span className="w-full wrap-anywhere">{label}</span>
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
