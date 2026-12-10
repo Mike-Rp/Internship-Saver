@@ -52,6 +52,17 @@ export default function Notes() {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const clearSearch = () => {
+    setQ("");
+    searchInput.current?.focus();
+  };
+  const resetFilter = () => {
+    setFilter("all");
+    searchInput.current?.focus();
+  };
+  const hasSearch = Boolean(q.trim());
+  const hasFilter = filter !== "all";
 
   const searched = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -93,6 +104,7 @@ export default function Notes() {
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
           <input
+            ref={searchInput}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search notes, companies, links"
@@ -101,7 +113,7 @@ export default function Notes() {
           />
           {q && (
             <button
-              onClick={() => setQ("")}
+              onClick={clearSearch}
               aria-label="Clear search"
               className="press absolute top-0 right-0 flex size-11 items-center justify-center text-muted hover:text-fg"
             >
@@ -160,32 +172,40 @@ export default function Notes() {
       </div>
 
       {shown.length === 0 ? (
-        <motion.div
+        <motion.section
+          aria-labelledby="notes-empty-title"
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={spring}
           className="card mt-5 flex flex-col items-center px-6 py-14 text-center"
         >
           <NotesIllustration />
-          <h3 className="mt-6 text-xl font-semibold">
-            {q || filter !== "all" ? "Nothing matches yet" : "No notes yet."}
-          </h3>
+          <h2 id="notes-empty-title" className="mt-6 text-xl font-semibold">
+            {notes.length ? "No matching notes" : "No notes yet"}
+          </h2>
           <p className="mt-2 max-w-[340px] text-[15px] text-muted">
-            {q || filter !== "all"
-              ? "Try another search or clear the filters."
-              : "Paste a link or screenshot to get started."}
+            {!notes.length
+              ? "Save an opportunity, link or screenshot to come back to later."
+              : hasSearch && hasFilter
+                ? "No notes match this search and filter. Clear the search or reset the filter."
+                : hasSearch
+                  ? "Try another title, company or link, or clear your search."
+                  : "None of your notes match this filter. Reset it to see all your notes."}
           </p>
-          <div className="mt-6 flex gap-2">
-            {(q || filter !== "all") && (
-              <Button variant="secondary" onClick={() => (setQ(""), setFilter("all"))}>
-                Clear filters
+          <div className="mt-6 flex w-full flex-col justify-center gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+            {notes.length > 0 && hasSearch && <Button onClick={clearSearch}>Clear search</Button>}
+            {notes.length > 0 && hasFilter && (
+              <Button variant={hasSearch ? "secondary" : "primary"} onClick={resetFilter}>
+                Reset filter
               </Button>
             )}
-            <Button onClick={(e) => openNoteForm(null, originFrom(e.currentTarget))}>
-              <Plus className="size-4" /> New note
-            </Button>
+            {!notes.length && (
+              <Button onClick={(e) => openNoteForm(null, originFrom(e.currentTarget))}>
+                <Plus className="size-4" /> New note
+              </Button>
+            )}
           </div>
-        </motion.div>
+        </motion.section>
       ) : view === "grid" ? (
         <div className="mt-5 columns-1 gap-4 sm:columns-2 xl:columns-3">
           <AnimatePresence initial={false}>

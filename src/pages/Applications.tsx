@@ -32,6 +32,15 @@ export default function Applications() {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [view, setView] = useState<"list" | "board">("list");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const clearSearch = () => {
+    setQ("");
+    searchInput.current?.focus();
+  };
+  const resetFilter = () => {
+    setFilter("all");
+    searchInput.current?.focus();
+  };
 
   const searched = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -65,6 +74,7 @@ export default function Applications() {
         <div className="relative min-w-0 sm:col-span-2 xl:col-span-1">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
           <input
+            ref={searchInput}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search company, role, or location"
@@ -77,7 +87,7 @@ export default function Applications() {
                 initial={{ opacity: 0, scale: 0.6 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.6 }}
-                onClick={() => setQ("")}
+                onClick={clearSearch}
                 aria-label="Clear search"
                 className="press absolute top-0 right-0 flex size-11 items-center justify-center text-muted hover:text-fg"
               >
@@ -111,88 +121,98 @@ export default function Applications() {
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
-        {view === "list" ? (
-          <motion.div
-            key="list"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-          >
-            {filtered.length ? (
-              <div className="card mt-4 p-2 md:p-3">
-                <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(124px,1fr)_auto] gap-x-4 px-3 pt-1 pb-2 text-xs font-medium text-muted md:grid">
-                  <span>Company</span>
-                  <span>Platform</span>
-                  <span>Date</span>
-                  <span>Status</span>
-                  <span className="w-[148px]">Progress</span>
-                </div>
-                <ul className="flex flex-col divide-y divide-line/60 md:divide-y-0">
-                  <AnimatePresence initial={false}>
-                    {filtered.map((a, i) => (
-                      <AppRow key={a.id} app={a} index={i} />
-                    ))}
-                  </AnimatePresence>
-                </ul>
+        <motion.div
+          key={view}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+        >
+          {!filtered.length ? (
+            <Empty
+              hasRecords={apps.length > 0}
+              filter={filter}
+              query={q}
+              onClearSearch={clearSearch}
+              onResetFilter={resetFilter}
+            />
+          ) : view === "list" ? (
+            <div className="card mt-4 p-2 md:p-3">
+              <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(124px,1fr)_auto] gap-x-4 px-3 pt-1 pb-2 text-xs font-medium text-muted md:grid">
+                <span>Company</span>
+                <span>Platform</span>
+                <span>Date</span>
+                <span>Status</span>
+                <span className="w-[148px]">Progress</span>
               </div>
-            ) : (
-              <Empty
-                filter={filter}
-                query={q}
-                onReset={() => {
-                  setQ("");
-                  setFilter("all");
-                }}
-              />
-            )}
-          </motion.div>
-        ) : (
-          <motion.div
-            key="board"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-          >
+              <ul className="flex flex-col divide-y divide-line/60 md:divide-y-0">
+                <AnimatePresence initial={false}>
+                  {filtered.map((a, i) => (
+                    <AppRow key={a.id} app={a} index={i} />
+                  ))}
+                </AnimatePresence>
+              </ul>
+            </div>
+          ) : (
             <Board apps={filtered} filter={filter} />
-          </motion.div>
-        )}
+          )}
+        </motion.div>
       </AnimatePresence>
     </div>
   );
 }
 
-function Empty({ filter, query, onReset }: { filter: Filter; query: string; onReset: () => void }) {
+function Empty({
+  hasRecords,
+  filter,
+  query,
+  onClearSearch,
+  onResetFilter,
+}: {
+  hasRecords: boolean;
+  filter: Filter;
+  query: string;
+  onClearSearch: () => void;
+  onResetFilter: () => void;
+}) {
   const { openForm } = useStore();
-  const label = filter === "all" ? "" : STATUS_META[filter].short.toLowerCase();
+  const hasSearch = Boolean(query.trim());
+  const hasFilter = filter !== "all";
   return (
-    <motion.div
+    <motion.section
+      aria-labelledby="applications-empty-title"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={spring}
       className="card mt-4 flex flex-col items-center px-6 py-14 text-center"
     >
       <EmptyIllustration />
-      <h3 className="mt-6 text-xl font-semibold">
-        {query ? `No results for "${query}"` : `No ${label} applications yet`}
-      </h3>
+      <h2 id="applications-empty-title" className="mt-6 text-xl font-semibold">
+        {hasRecords ? "No matching applications" : "No applications yet"}
+      </h2>
       <p className="mt-2 max-w-[340px] text-[15px] text-muted">
-        {query
-          ? "Try a different company or role, or clear your filters."
-          : filter === "offer"
-            ? "Keep going. Every application is a step closer."
-            : "When an application reaches this stage it will show up here."}
+        {!hasRecords
+          ? "Add your first internship application to start tracking your progress."
+          : hasSearch && hasFilter
+            ? "No applications match this search and status. Clear the search or reset the filter."
+            : hasSearch
+              ? "Try another company, role or location, or clear your search."
+              : "None of your applications have this status. Reset the filter to see all applications."}
       </p>
-      <div className="mt-6 flex gap-2">
-        <Button variant="secondary" onClick={onReset}>
-          Clear filters
-        </Button>
-        <Button onClick={(e) => openForm(null, originFrom(e.currentTarget))}>
-          <Plus className="size-4" /> Add application
-        </Button>
+      <div className="mt-6 flex w-full flex-col justify-center gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+        {hasRecords && hasSearch && <Button onClick={onClearSearch}>Clear search</Button>}
+        {hasRecords && hasFilter && (
+          <Button variant={hasSearch ? "secondary" : "primary"} onClick={onResetFilter}>
+            Reset filter
+          </Button>
+        )}
+        {!hasRecords && (
+          <Button onClick={(e) => openForm(null, originFrom(e.currentTarget))}>
+            <Plus className="size-4" /> Add application
+          </Button>
+        )}
       </div>
-    </motion.div>
+    </motion.section>
   );
 }
 
