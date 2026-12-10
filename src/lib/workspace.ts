@@ -11,6 +11,7 @@ import { trimApplication, trimNote } from "./trimFields";
 import { normalizeHttpUrl } from "./urls";
 import mapConcurrent from "./mapConcurrent";
 import { normalizeProfile } from "./profile";
+import { readApplication, readNote } from "./recordData";
 
 export interface Profile {
   id: string;
@@ -146,7 +147,11 @@ async function rows<T extends Application | Note>(
     if (!Array.isArray(data))
       throw new Error("Workspace records were unavailable. Please try again.");
     const page = await mapConcurrent(data, 4, async (row) => {
-      const item = { ...row.data, id: row.id } as T;
+      if (typeof row?.id !== "string" || !row.id)
+        throw new Error("A workspace record has no identifier. Please try again.");
+      const item = (
+        table === "applications" ? readApplication(row.id, row.data) : readNote(row.id, row.data)
+      ) as T;
       if (table === "applications") {
         const app = item as Application;
         // Preserve records created when these stages were optional dated milestones.
