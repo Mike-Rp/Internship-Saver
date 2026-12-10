@@ -1,14 +1,16 @@
 import { todayIso, type Application } from "./data";
+import { calendarIso, parseCalendarDate } from "./calendar";
 
 export function followUpDueDate(app: Application): string | null {
   if (["saved", "offer", "rejected"].includes(app.status)) return null;
-  if (app.followUp) return app.followUp;
+  if (parseCalendarDate(app.followUp)) return app.followUp!;
   if (app.status !== "applied" && app.status !== "noreply") return null;
 
   // Calendar-day arithmetic keeps the seven-day fallback stable across DST changes.
-  const date = new Date(`${app.dateApplied}T12:00:00`);
+  const date = parseCalendarDate(app.dateApplied);
+  if (!date) return null;
   date.setDate(date.getDate() + 7);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return calendarIso(date);
 }
 
 export function dueFollowUps(
@@ -16,6 +18,7 @@ export function dueFollowUps(
   dismissed: readonly string[],
   today = todayIso(),
 ): Application[] {
+  if (!parseCalendarDate(today)) return [];
   return apps
     .map((app) => ({ app, due: followUpDueDate(app) }))
     .filter(

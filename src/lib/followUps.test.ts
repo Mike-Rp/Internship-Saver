@@ -14,6 +14,11 @@ function app(id: string, changes: Partial<Application> = {}): Application {
 }
 
 describe("follow-up reminders", () => {
+  it("falls back from invalid explicit dates and ignores invalid submitted dates", () => {
+    expect(followUpDueDate(app("bad-followup", { followUp: "2026-02-30" }))).toBe("2026-12-08");
+    expect(followUpDueDate(app("bad-application", { dateApplied: "nonsense" }))).toBeNull();
+    expect(dueFollowUps([app("one")], [], "not-today")).toEqual([]);
+  });
   it("suppresses the seven-day fallback when an explicit date is still in the future", () => {
     const future = app("future", { followUp: "2026-12-11" });
     expect(dueFollowUps([future], [], "2026-12-10")).toEqual([]);
