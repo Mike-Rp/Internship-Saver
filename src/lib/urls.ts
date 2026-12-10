@@ -1,4 +1,20 @@
 /** Parse job links with the browser's URL rules, accepting only HTTP and HTTPS. */
+export function normalizeMailto(raw: string): string | null {
+  const value = raw.trim();
+  if (!/^mailto:/i.test(value) || /[\u0000-\u0020\u007f]/.test(value)) return null;
+  try {
+    const url = new URL(value);
+    const address = decodeURIComponent(url.pathname);
+    if (url.hash || !/^[^\s@,;<>/?#]+@[^\s@,;<>/?#]+\.[^\s@,;<>/?#]+$/.test(address)) return null;
+    for (const [key, entry] of url.searchParams) {
+      if (key.toLowerCase() !== "body" && /[\r\n]/.test(entry)) return null;
+    }
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 export function normalizeHttpUrl(raw: string): string | null {
   const value = raw.trim();
   if (!value || /[\u0000-\u0020\u007f\\]/.test(value)) return null;

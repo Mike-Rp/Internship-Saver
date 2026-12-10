@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { isUrl, normalizeUrl } from "./notes";
-import { normalizeHttpUrl } from "./urls";
+import { normalizeHttpUrl, normalizeMailto } from "./urls";
+describe("email contact links", () => {
+  it("accepts encoded addresses and legitimate mail headers", () => {
+    expect(normalizeMailto("MAILTO:hr@example.com?subject=Internship&body=Hello%0Athere")).toBe(
+      "mailto:hr@example.com?subject=Internship&body=Hello%0Athere",
+    );
+  });
+  it.each([
+    "mailto:hr@example.com%0ABcc:other@example.com",
+    "mailto:hr@example.com?subject=Hi%0ABcc:other@example.com",
+    "mailto:not-an-email",
+    "mailto:hr@example.com#fragment",
+  ])("rejects malformed email contact %s", (url) => {
+    expect(normalizeMailto(url)).toBeNull();
+    expect(isUrl(url)).toBe(false);
+  });
+});
 
 describe("HTTP job links", () => {
   it.each([

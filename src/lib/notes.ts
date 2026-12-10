@@ -1,5 +1,5 @@
 import { isoDaysAgo, mockShot, type Platform } from "./data";
-import { normalizeHttpUrl } from "./urls";
+import { normalizeHttpUrl, normalizeMailto } from "./urls";
 import { calendarDay, parseCalendarDate } from "./calendar";
 
 export type NotePlatform = Platform | "website";
@@ -53,8 +53,7 @@ export function isUrl(s: string) {
 export function normalizeUrl(s: string) {
   const t = s.trim();
   // Notes also support email contacts; job-post fields accept HTTP(S) only.
-  if (/^mailto:[^\s@]+@[^\s@]+$/i.test(t) && !/[\u0000-\u001f\u007f]/.test(t)) return t;
-  return normalizeHttpUrl(t) ?? "";
+  return normalizeMailto(t) ?? normalizeHttpUrl(t) ?? "";
 }
 
 const KNOWN: { domains: string[]; site: string; platform: NotePlatform }[] = [
