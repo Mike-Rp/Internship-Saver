@@ -84,6 +84,12 @@ describe("readable application export", () => {
 });
 
 describe("spreadsheet-safe cells", () => {
+  it.each(["\u0000=1+1", "\u200b+SUM(A1:A2)", "\u2060@SUM(A1:A2)", "\u202e-1+2"])(
+    "protects formulas hidden behind invisible prefixes: %j",
+    (value) => {
+      expect(csvCell(value)).toBe(`"'${value}"`);
+    },
+  );
   it.each(["=1+1", "+SUM(A1:A2)", "-1+2", "@SUM(A1:A2)", " \t=1+1", "\r\n+1", "\uFEFF@A1"])(
     "protects formula-like content %j",
     (value) => {

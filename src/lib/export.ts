@@ -3,7 +3,8 @@ import { PLATFORM_META, SETUP_META, STATUS_META, type Application } from "./data
 // Quoting protects separators; a leading apostrophe prevents spreadsheet formulas.
 export function csvCell(value: string | number | undefined) {
   let text = String(value ?? "");
-  if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
+  if (/^[\s\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f]*[=+\-@]/.test(text))
+    text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
 
