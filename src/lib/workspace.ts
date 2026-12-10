@@ -8,6 +8,7 @@ import {
   SCREENSHOT_TYPES,
 } from "./screenshots";
 import { trimApplication, trimNote } from "./trimFields";
+import { normalizeHttpUrl } from "./urls";
 
 export interface Profile {
   id: string;
@@ -61,6 +62,8 @@ export async function displayImages(images: string[], ownerId: string) {
       checkAttachmentPath(path, ownerId);
       const { data, error } = await bucket().createSignedUrl(path, 3600);
       if (error) throw error;
+      if (typeof data?.signedUrl !== "string" || !normalizeHttpUrl(data.signedUrl))
+        throw new Error("Could not create a private image link. Please try again.");
       imagePaths.set(data.signedUrl, path);
       return data.signedUrl;
     }),

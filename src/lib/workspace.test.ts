@@ -45,6 +45,15 @@ beforeEach(() => {
 });
 
 describe("Supabase repository", () => {
+  it.each([null, {}, { signedUrl: "" }, { signedUrl: "javascript:alert(1)" }])(
+    "rejects invalid signed-link response %j",
+    async (data) => {
+      mocks.signed.mockResolvedValue({ data, error: null });
+      await expect(displayImages(["storage:alice/image"], "alice")).rejects.toThrow(
+        "private image link",
+      );
+    },
+  );
   it.each(["alice/../bob/image", "alice/%2e%2e", "alice/", "alice//image", "bob/image"])(
     "rejects malformed or foreign storage path %s",
     async (path) => {
