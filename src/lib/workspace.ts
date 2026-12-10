@@ -9,6 +9,7 @@ import {
 } from "./screenshots";
 import { trimApplication, trimNote } from "./trimFields";
 import { normalizeHttpUrl } from "./urls";
+import mapConcurrent from "./mapConcurrent";
 
 export interface Profile {
   id: string;
@@ -141,7 +142,7 @@ async function rows<T extends Application | Note>(
       .order("id")
       .range(offset, offset + 499);
     if (error) throw error;
-    for (const row of data) {
+    const page = await mapConcurrent(data, 4, async (row) => {
       const item = { ...row.data, id: row.id } as T;
       if (table === "applications") {
         const app = item as Application;
@@ -160,8 +161,9 @@ async function rows<T extends Application | Note>(
         app.timeline = timelineForStatus(app.timeline, app.status);
       }
       item.images = await displayImages(item.images ?? [], ownerId);
-      records.push(item);
-    }
+      return item;
+    });
+    records.push(...page);
     if (data.length < 500) return records;
   }
 }
