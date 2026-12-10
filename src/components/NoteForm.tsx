@@ -13,6 +13,7 @@ import {
   type NotePlatform,
 } from "../lib/notes";
 import { useStore } from "../lib/store";
+import { trimNote } from "../lib/trimFields";
 import useImagePreviews from "../lib/useImagePreviews";
 import useSubmissionGuard from "../lib/useSubmissionGuard";
 import {
@@ -228,13 +229,13 @@ export default function NoteForm() {
       linkUrl.trim() && isUrl(linkUrl)
         ? [{ id: uid(), url: normalizeUrl(linkUrl), label: linkLabel.trim() || undefined }]
         : [];
-    const clean: Draft = {
+    const clean = trimNote({
       ...d,
       title,
       links: [...d.links, ...pending],
       deadline: d.deadline || undefined,
       reminder: !!d.deadline && d.reminder,
-    };
+    });
     await submission.run(async () => {
       try {
         if (editing) {

@@ -2,6 +2,7 @@ import { DEFAULT_PROGRESS, timelineForStatus, type Application } from "./data";
 import type { Note } from "./notes";
 import { database } from "./supabase";
 import { MAX_SCREENSHOT_BYTES, SCREENSHOT_TYPES } from "./screenshots";
+import { trimApplication, trimNote } from "./trimFields";
 
 export interface Profile {
   id: string;
@@ -128,9 +129,10 @@ export async function saveRecord<T extends Application | Note>(
   ownerId: string,
   insert = false,
 ): Promise<T> {
+  const clean = { ...item, ...("dateApplied" in item ? trimApplication(item) : trimNote(item)) };
   const images = await storeImages(item.images, ownerId);
   const previews = await displayImages(images, ownerId);
-  const { id, ...payload } = item;
+  const { id, ...payload } = clean;
   const data = { ...payload, images };
   const query = insert
     ? database().from(table).insert({ id, user_id: ownerId, data })
@@ -138,7 +140,7 @@ export async function saveRecord<T extends Application | Note>(
   const result = await query.select("id").single();
   if (result.error) throw result.error;
   // Sign before writing so a signing error cannot misreport a committed insert.
-  return { ...item, images: previews };
+  return { ...item, ...clean, images: previews };
 }
 
 export async function refreshImageLinks(workspace: Workspace): Promise<Workspace> {
@@ -176,16 +178,17 @@ export async function createApplicationFromNote(
   noteId: string,
   ownerId: string,
 ) {
+  const clean = trimApplication(item);
   const images = await storeImages(item.images, ownerId);
   const previews = await displayImages(images, ownerId);
-  const { id, ...payload } = item;
+  const { id, ...payload } = clean;
   const { error } = await database().rpc("create_application_from_note", {
     p_id: id,
     p_data: { ...payload, images },
     p_note_id: noteId,
   });
   if (error) throw error;
-  return { ...item, images: previews };
+  return { ...clean, images: previews };
 }
 
 export async function saveProfile(ownerId: string, patch: Partial<Omit<Profile, "id">>) {

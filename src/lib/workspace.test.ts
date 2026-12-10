@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Application } from "./data";
+import { SEED_NOTES } from "./notes";
 import {
   clearImageCache,
   createApplicationFromNote,
@@ -44,6 +45,104 @@ beforeEach(() => {
 });
 
 describe("Supabase repository", () => {
+  it.each([true, false])(
+    "trims application fields on save (insert=%s) without changing multiline content or the draft",
+    async (insert) => {
+      const builder = query({ data: { id: "one" }, error: null });
+      mocks.from.mockReturnValue(builder);
+      const original = {
+        ...item,
+        company: "  Example  Company  ",
+        role: " Intern \t",
+        location: "  Metro Manila  ",
+        contactEmail: "  hr@example.com ",
+        link: " https://example.com/jobs?q=web%20intern#apply ",
+        notes: " \nIntroduction\r\n\r\n  Keep this indentation  and spacing.\r\nLast line\n ",
+        rejectionReason: " \nFeedback\n\n  More detail\n ",
+        followUp: " 2026-12-16 ",
+      };
+      const saved = await saveRecord("applications", original, "alice", insert);
+      const expected = {
+        company: "Example  Company",
+        role: "Intern",
+        location: "Metro Manila",
+        contactEmail: "hr@example.com",
+        link: "https://example.com/jobs?q=web%20intern#apply",
+        notes: "Introduction\r\n\r\n  Keep this indentation  and spacing.\r\nLast line",
+        rejectionReason: "Feedback\n\n  More detail",
+        followUp: "2026-12-16",
+      };
+      expect(insert ? builder.insert : builder.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining(expected) }),
+      );
+      expect(saved).toMatchObject(expected);
+      expect(saved.id).toBe(original.id);
+      expect(saved.timeline).toBe(original.timeline);
+      expect(original.company).toBe("  Example  Company  ");
+      expect(original.notes.endsWith("\n ")).toBe(true);
+    },
+  );
+
+  it.each([true, false])(
+    "trims note fields and link labels on save (insert=%s), with blank optional fields unset",
+    async (insert) => {
+      const builder = query({ data: { id: "one" }, error: null });
+      mocks.from.mockReturnValue(builder);
+      const original = {
+        ...SEED_NOTES[0],
+        images: [],
+        title: "  An opportunity \n",
+        company: " \t ",
+        position: " Intern  role ",
+        body: "\nFirst line\n\n  Indented line  with spaces\nLast line\n",
+        deadline: "  ",
+        links: [
+          {
+            id: "link-id",
+            url: "  https://example.com/?q=web%20intern#apply  ",
+            label: "  Job  post  ",
+          },
+          { id: "blank", url: "mailto:hr@example.com", label: " \t " },
+        ],
+      };
+      const saved = await saveRecord("notes", original, "alice", insert);
+      const expected = {
+        title: "An opportunity",
+        company: undefined,
+        position: "Intern  role",
+        deadline: undefined,
+        body: "First line\n\n  Indented line  with spaces\nLast line",
+        links: [
+          { id: "link-id", url: "https://example.com/?q=web%20intern#apply", label: "Job  post" },
+          { id: "blank", url: "mailto:hr@example.com", label: undefined },
+        ],
+      };
+      expect(insert ? builder.insert : builder.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining(expected) }),
+      );
+      expect(saved).toMatchObject(expected);
+      expect(saved.createdAt).toBe(original.createdAt);
+      expect(original.links[0].label).toBe("  Job  post  ");
+      expect(original.company).toBe(" \t ");
+    },
+  );
+
+  it("trims the atomic note-to-application payload too", async () => {
+    mocks.rpc.mockResolvedValue({ data: "one", error: null });
+    const saved = await createApplicationFromNote(
+      { ...item, company: " Company ", notes: " \nFirst\n\n  Next\n " },
+      "note",
+      "alice",
+    );
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      "create_application_from_note",
+      expect.objectContaining({
+        p_data: expect.objectContaining({ company: "Company", notes: "First\n\n  Next" }),
+      }),
+    );
+    expect(saved.company).toBe("Company");
+  });
+
   it("rejects attachment paths belonging to a different user", async () => {
     await expect(displayImages(["storage:bob/private-file"], "alice")).rejects.toThrow(
       "another account",

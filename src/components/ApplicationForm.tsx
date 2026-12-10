@@ -26,6 +26,7 @@ import {
   type Setup,
 } from "../lib/data";
 import { normalizeHttpUrl } from "../lib/urls";
+import { trimApplication } from "../lib/trimFields";
 import useImagePreviews from "../lib/useImagePreviews";
 import useSubmissionGuard from "../lib/useSubmissionGuard";
 import {
@@ -95,6 +96,7 @@ const PLATFORM_HINT: Record<Platform, string> = {
 const LAST = STEPS.length - 1;
 
 function validateStep(step: number, x: Draft) {
+  x = trimApplication(x);
   const e: Record<string, string> = {};
   if (step === 0) {
     if (!x.company.trim()) e.company = "Add the company name.";
@@ -197,7 +199,7 @@ export default function ApplicationForm() {
         return;
       }
     }
-    const clean: Draft = {
+    const clean = trimApplication({
       ...d,
       company: d.company.trim(),
       role: d.role.trim(),
@@ -211,9 +213,9 @@ export default function ApplicationForm() {
       timeline: timelineForStatus(
         d.timeline,
         d.status,
-        d.status === "applied" ? d.dateApplied : todayIso(),
+        d.status === "applied" ? d.dateApplied.trim() : todayIso(),
       ),
-    };
+    });
     await submission.run(async () => {
       try {
         if (editing) {
