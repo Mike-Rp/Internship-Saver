@@ -93,6 +93,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("saved workspace", () => {
+  it("synchronizes theme preferences changed in another browser tab", () => {
+    act(() =>
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: "is-theme",
+          newValue: "dark",
+          storageArea: localStorage,
+        }),
+      ),
+    );
+    expect(store.themePref).toBe("dark");
+    expect(store.isDark).toBe(true);
+    act(() =>
+      window.dispatchEvent(new StorageEvent("storage", { key: null, storageArea: localStorage })),
+    );
+    expect(store.themePref).toBe("system");
+    expect(store.isDark).toBe(false);
+  });
   it("rejects nonfinite monthly goals and persists whole-number targets", async () => {
     await signIn("alice");
     await act(async () => {

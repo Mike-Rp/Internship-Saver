@@ -204,6 +204,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setThemePrefState(t);
   }, []);
 
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key !== "is-theme" && event.key !== null) return;
+      try {
+        if (event.storageArea && event.storageArea !== localStorage) return;
+      } catch {
+        return;
+      }
+      const saved = event.key === null ? null : event.newValue;
+      setThemePrefState(saved === "light" || saved === "dark" ? saved : "system");
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+
   const commit = useCallback((next: Workspace) => {
     if (sessionRef.current?.user.id !== next.ownerId) return;
     workspaceRef.current = next;
