@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { deadlineInfo } from "../lib/notes";
 import { useMemo, type ReactNode } from "react";
-import { daysSince, monthlyApplicationCount } from "../lib/data";
+import { daysSince, formatDate, monthlyApplicationCount } from "../lib/data";
+import { dueFollowUps, followUpDueDate } from "../lib/followUps";
 import { originFrom, useStore } from "../lib/store";
 import { CountUp, Heatmap, PlatformBars, RingGauge, SemiGauge } from "../components/charts";
 import AppRow from "../components/AppRow";
@@ -81,18 +82,7 @@ export default function Dashboard() {
     };
   }, [apps]);
 
-  const followUps = useMemo(
-    () =>
-      apps
-        .filter(
-          (a) =>
-            (a.status === "applied" || a.status === "noreply") &&
-            daysSince(a.dateApplied) >= 7 &&
-            !dismissed.includes(a.id),
-        )
-        .sort((a, b) => daysSince(b.dateApplied) - daysSince(a.dateApplied)),
-    [apps, dismissed],
-  );
+  const followUps = dueFollowUps(apps, dismissed);
   const fu = followUps[0];
   const recent = [...apps].sort((a, b) => b.dateApplied.localeCompare(a.dateApplied)).slice(0, 5);
   const toApply = notes.filter((n) => n.status === "toapply");
@@ -360,8 +350,10 @@ export default function Dashboard() {
                         <span className="w-3 text-center opacity-70">+</span> {fu.role}
                       </li>
                       <li className="flex items-center gap-2">
-                        <span className="w-3 text-center opacity-70">−</span> No reply since
-                        applying
+                        <span className="w-3 text-center opacity-70">−</span>
+                        {fu.followUp
+                          ? `Follow-up scheduled for ${formatDate(fu.followUp)}`
+                          : "No reply after seven days"}
                       </li>
                     </ul>
                     <div className="mt-auto rounded-[18px] bg-white p-2 pt-2 text-[#141414]">
@@ -387,6 +379,9 @@ export default function Dashboard() {
                         <p className="text-sm font-semibold">{fu.company}</p>
                         <p className="text-xs text-[#6B6B6B]">
                           Applied {daysSince(fu.dateApplied)} days ago
+                        </p>
+                        <p className="mt-1 text-xs text-[#6B6B6B]">
+                          Follow-up due {formatDate(followUpDueDate(fu)!)}
                         </p>
                       </div>
                     </div>

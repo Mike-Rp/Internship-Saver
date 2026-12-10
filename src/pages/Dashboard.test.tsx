@@ -156,3 +156,35 @@ describe("dashboard monthly goal", () => {
     expect(screen.getByText("20 to go")).toBeTruthy();
   });
 });
+
+describe("dashboard follow-up reminders", () => {
+  it("waits until the scheduled local calendar date, including when the page rerenders with unchanged records", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 9, 23, 59, 59));
+    workspace([
+      { ...SEED[0], status: "applied", dateApplied: "2026-11-01", followUp: "2026-12-10" },
+    ]);
+    const view = render(<Dashboard />);
+    expect(screen.queryByRole("heading", { name: "Follow up needed" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "All caught up" })).toBeTruthy();
+
+    vi.setSystemTime(new Date(2026, 11, 10, 0, 0, 0));
+    view.rerender(<Dashboard />);
+    expect(screen.getByRole("heading", { name: "Follow up needed" })).toBeTruthy();
+    expect(screen.getByText("Follow-up scheduled for Dec 10")).toBeTruthy();
+    expect(screen.getByText("Follow-up due Dec 10")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+    expect(mocks.store().openDetail).toHaveBeenCalledWith(SEED[0].id, { x: 10, y: 20 });
+  });
+
+  it("explains the seven-day fallback when no follow-up date was set", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 10, 12));
+    workspace([{ ...SEED[0], status: "applied", dateApplied: "2026-12-03", followUp: undefined }]);
+    render(<Dashboard />);
+    expect(screen.getByRole("heading", { name: "Follow up needed" })).toBeTruthy();
+    expect(screen.getByText("No reply after seven days")).toBeTruthy();
+    expect(screen.getByText("Follow-up due Dec 10")).toBeTruthy();
+    expect(screen.queryByText(/Follow-up scheduled for/)).toBeNull();
+  });
+});
