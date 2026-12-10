@@ -45,6 +45,13 @@ beforeEach(() => {
 });
 
 describe("Supabase repository", () => {
+  it.each(["alice/../bob/image", "alice/%2e%2e", "alice/", "alice//image", "bob/image"])(
+    "rejects malformed or foreign storage path %s",
+    async (path) => {
+      await expect(displayImages([`storage:${path}`], "alice")).rejects.toThrow("attachment");
+      expect(mocks.signed).not.toHaveBeenCalled();
+    },
+  );
   it("enforces attachment limits before uploads and atomic note conversion", async () => {
     const over = { ...item, images: Array(9).fill("blob:image") };
     await expect(saveRecord("applications", over, "alice", true)).rejects.toThrow("8 attachments");

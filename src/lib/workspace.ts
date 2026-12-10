@@ -27,6 +27,18 @@ const imagePaths = new Map<string, string>();
 const bucket = () => database().storage.from("attachments");
 const prefix = "storage:";
 
+function checkAttachmentPath(path: string, ownerId: string) {
+  const parts = path.split("/");
+  if (
+    parts.length !== 2 ||
+    parts[0] !== ownerId ||
+    !parts[1] ||
+    [".", ".."].includes(parts[1]) ||
+    /[\\%?#\u0000-\u0020]/.test(path)
+  )
+    throw new Error("Invalid attachment path or an attachment from another account.");
+}
+
 function checkAttachmentLimit(images: string[], limit: number, existing = false) {
   if (images.length > limit && (!existing || images.some((image) => image.startsWith("blob:"))))
     throw new Error(`The limit is ${limit} attachments. Remove extra images before saving.`);
@@ -46,8 +58,7 @@ export async function displayImages(images: string[], ownerId: string) {
     images.map(async (image) => {
       if (!image.startsWith(prefix)) return image;
       const path = image.slice(prefix.length);
-      if (!path.startsWith(`${ownerId}/`))
-        throw new Error("This attachment belongs to another account.");
+      checkAttachmentPath(path, ownerId);
       const { data, error } = await bucket().createSignedUrl(path, 3600);
       if (error) throw error;
       imagePaths.set(data.signedUrl, path);
@@ -60,9 +71,14 @@ async function storeImages(images: string[], ownerId: string) {
   return Promise.all(
     images.map(async (image) => {
       const cached = imagePaths.get(image);
-      if (cached?.startsWith(`${ownerId}/`)) return `${prefix}${cached}`;
-      if (image.startsWith(prefix) && image.slice(prefix.length).startsWith(`${ownerId}/`))
+      if (cached) {
+        checkAttachmentPath(cached, ownerId);
+        return `${prefix}${cached}`;
+      }
+      if (image.startsWith(prefix)) {
+        checkAttachmentPath(image.slice(prefix.length), ownerId);
         return image;
+      }
       if (!image.startsWith("blob:")) throw new Error("Please reattach this image before saving.");
       const response = await fetch(image);
       const blob = await response.blob();
