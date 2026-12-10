@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import {
   DEFAULT_PROGRESS,
+  applicationDateLabel,
   formatDate,
   PLATFORM_META,
   SETUP_META,
@@ -100,7 +101,11 @@ function validateStep(step: number, x: Draft) {
     if (!x.role.trim()) e.role = "Add the position or internship type.";
   }
   if (step === 1) {
-    if (!x.dateApplied) e.dateApplied = "Pick the date you applied.";
+    if (!x.dateApplied)
+      e.dateApplied =
+        x.status === "saved"
+          ? "Pick the date you saved this opportunity."
+          : "Pick the date you applied.";
     if (x.platform === "email") {
       if (!x.contactEmail?.trim()) e.contactEmail = "Add the email you sent it to.";
       else if (!/^\S+@\S+\.\S+$/.test(x.contactEmail))
@@ -714,7 +719,11 @@ function StepPlatform({
         )}
       </AnimatePresence>
 
-      <Field label="Date applied" htmlFor="f-dateApplied" error={errors.dateApplied}>
+      <Field
+        label={`Date ${applicationDateLabel(d.status).toLowerCase()}`}
+        htmlFor="f-dateApplied"
+        error={errors.dateApplied}
+      >
         <DatePicker
           id="f-dateApplied"
           value={d.dateApplied}
@@ -1022,7 +1031,7 @@ function StepReview({
           <Row label="Link" value={d.link ? d.link.replace(/^https?:\/\//, "") : "None"} />
         )}
         <Row
-          label="Date applied"
+          label={`Date ${applicationDateLabel(d.status).toLowerCase()}`}
           value={formatDate(d.dateApplied, { month: "short", day: "numeric", year: "numeric" })}
         />
       </ReviewSection>

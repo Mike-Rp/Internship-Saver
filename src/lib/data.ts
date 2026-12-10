@@ -154,6 +154,10 @@ export function todayIso() {
   return isoDaysAgo(0);
 }
 
+export function applicationDateLabel(status: Status) {
+  return status === "saved" ? "Saved" : "Applied";
+}
+
 /** dateApplied is a calendar date, so compare it without converting it to UTC. */
 export function monthlyApplicationCount(apps: readonly Application[], now = new Date()) {
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;

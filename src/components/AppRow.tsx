@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { ChevronRight } from "lucide-react";
-import { formatDate, type Application } from "../lib/data";
+import { applicationDateLabel, formatDate, type Application } from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
 import { CompanyLogo, cx, PlatformBadge, ProgressBar, StatusPill } from "./ui";
 
@@ -51,6 +51,7 @@ export default function AppRow({
         )}
         {!compact && (
           <p className="hidden text-[13px] text-muted tabular-nums md:block">
+            <span className="block text-[11px]">{applicationDateLabel(app.status)}</span>{" "}
             {formatDate(app.dateApplied, { month: "short", day: "numeric", year: "numeric" })}
           </p>
         )}
@@ -61,7 +62,9 @@ export default function AppRow({
           <div className="col-span-3 flex items-center gap-3 md:col-span-1">
             <div className="flex items-center gap-2 md:hidden">
               <PlatformBadge platform={app.platform} />
-              <span className="text-xs text-muted tabular-nums">{formatDate(app.dateApplied)}</span>
+              <span className="text-xs text-muted tabular-nums">
+                {applicationDateLabel(app.status)} {formatDate(app.dateApplied)}
+              </span>
             </div>
             <div className="flex flex-1 items-center gap-2 md:w-24 md:flex-none">
               <ProgressBar value={app.progress} status={app.status} />

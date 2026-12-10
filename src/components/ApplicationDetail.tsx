@@ -3,7 +3,13 @@ import { useEffect, useState } from "react";
 import Lightbox from "./Lightbox";
 import ScreenshotThumbnail from "./ScreenshotThumbnail";
 import ApplicationTimeline from "./ApplicationTimeline";
-import { formatDate, SETUP_META, STATUS_META, type Application } from "../lib/data";
+import {
+  applicationDateLabel,
+  formatDate,
+  SETUP_META,
+  STATUS_META,
+  type Application,
+} from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
 import {
   Button,
@@ -76,7 +82,7 @@ function DetailBody({ app }: { app: Application }) {
             {SETUP_META[app.setup]}
           </span>
           <span className="inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-line px-2.5 text-xs font-medium text-muted tabular-nums">
-            Applied{" "}
+            {applicationDateLabel(app.status)}{" "}
             {formatDate(app.dateApplied, { month: "short", day: "numeric", year: "numeric" })}
           </span>
         </div>

@@ -1,7 +1,14 @@
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { GripVertical, Kanban, List, Plus, Search, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { formatDate, STAGES, STATUS_META, type Application, type Status } from "../lib/data";
+import {
+  applicationDateLabel,
+  formatDate,
+  STAGES,
+  STATUS_META,
+  type Application,
+  type Status,
+} from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
 import AppRow from "../components/AppRow";
 import SelectMenu from "../components/SelectMenu";
@@ -117,7 +124,7 @@ export default function Applications() {
                 <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(124px,1fr)_auto] gap-x-4 px-3 pt-1 pb-2 text-xs font-medium text-muted md:grid">
                   <span>Company</span>
                   <span>Platform</span>
-                  <span>Applied</span>
+                  <span>Date</span>
                   <span>Status</span>
                   <span className="w-[148px]">Progress</span>
                 </div>
@@ -327,7 +334,7 @@ function BoardCard({
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5 text-xs text-muted">
             <PlatformIcon platform={app.platform} className="size-3.5" />
-            {formatDate(app.dateApplied)}
+            {applicationDateLabel(app.status)} {formatDate(app.dateApplied)}
           </span>
           <StatusPill status={app.status} />
         </div>
