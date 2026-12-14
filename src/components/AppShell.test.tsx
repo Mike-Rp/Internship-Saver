@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { lazy, Suspense, useState, type ComponentType } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AppShell from "./AppShell";
 
@@ -54,6 +54,31 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("page navigation", () => {
+  it("preserves accessible navigation and current-page markers when the sidebar collapses", () => {
+    const sidebar = screen.getByRole("complementary");
+    fireEvent.click(within(sidebar).getByRole("button", { name: "Collapse sidebar" }));
+    expect(within(sidebar).getByRole("button", { name: "Expand sidebar" })).toBeTruthy();
+    fireEvent.click(within(sidebar).getByRole("button", { name: "Notes" }));
+    expect(within(sidebar).getByRole("button", { name: "Notes" }).getAttribute("aria-current")).toBe("page");
+    expect(within(screen.getByRole("navigation", { name: "Primary" }))
+      .getByRole("button", { name: "Notes" }).getAttribute("aria-current")).toBe("page");
+    expect(within(sidebar).getByRole("button", { name: "Dashboard" }).hasAttribute("aria-current"))
+      .toBe(false);
+    fireEvent.click(within(sidebar).getByRole("button", { name: "Expand sidebar" }));
+    expect(within(sidebar).getByRole("button", { name: "Collapse sidebar" })).toBeTruthy();
+  });
+
+  it("opens the existing application form from both navigation surfaces and delegates logout", () => {
+    const store = mocks.store();
+    const sidebar = screen.getByRole("complementary");
+    fireEvent.click(within(sidebar).getByRole("button", { name: "Add Application" }));
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" }))
+      .getByRole("button", { name: "Add application" }));
+    expect(store.openForm).toHaveBeenCalledTimes(2);
+    expect(store.openForm).toHaveBeenCalledWith(null, undefined);
+    fireEvent.click(within(sidebar).getByRole("button", { name: "Log out" }));
+    expect(store.logout).toHaveBeenCalledTimes(1);
+  });
   it("keeps the app shell visible while a destination page is loading", async () => {
     const sidebar = screen.getByRole("complementary");
     fireEvent.click(screen.getAllByRole("button", { name: "Applications" })[0]);
