@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   move: vi.fn(),
   remove: vi.fn(),
   authUpdate: vi.fn(),
+  refresh: vi.fn(),
 }));
 vi.mock("./supabase", () => {
   const client = {
@@ -38,7 +39,7 @@ vi.mock("./workspace", () => ({
   saveProfile: mocks.profile,
   createApplicationFromNote: mocks.move,
   deleteRecord: mocks.remove,
-  refreshImageLinks: async (value: Workspace) => value,
+  refreshImageLinks: mocks.refresh,
   clearImageCache: vi.fn(),
   errorMessage: (error: Error) => error.message,
 }));
@@ -87,6 +88,7 @@ beforeEach(() => {
   }));
   mocks.move.mockImplementation(async (item: Application) => item);
   mocks.authUpdate.mockResolvedValue({ error: null });
+  mocks.refresh.mockImplementation(async (value: Workspace) => value);
   render(
     <StoreProvider>
       <Probe />
@@ -96,6 +98,50 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("saved workspace", () => {
+  it("does not overwrite a newer edit with a delayed background image refresh", async () => {
+    mocks.load.mockResolvedValue({ ...empty("alice"), apps: [{ ...application, id: "one", images: ["old-image"] }] });
+    await signIn("alice");
+    let finish!: () => void;
+    mocks.refresh.mockImplementationOnce((current: Workspace) => new Promise<Workspace>((resolve) => {
+      finish = () => resolve({ ...current, apps: current.apps.map((app) => ({ ...app, images: ["renewed-image"] })) });
+    }));
+    act(() => window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
+    await act(async () => { await store.updateApp("one", { company: "Newer company" }); });
+    await act(async () => { finish(); });
+    expect(store.apps[0]).toMatchObject({ company: "Newer company", images: ["old-image"] });
+  });
+
+  it("skips background refresh while saving and resumes after the write completes", async () => {
+    mocks.load.mockResolvedValue({ ...empty("alice"), apps: [{ ...application, id: "one" }] });
+    await signIn("alice");
+    let finish!: () => void, result!: Promise<boolean>;
+    mocks.save.mockImplementationOnce((_table: string, item: Application) => new Promise<Application>((resolve) => {
+      finish = () => resolve(item);
+    }));
+    act(() => { result = store.updateApp("one", { company: "Saved company" }); });
+    await waitFor(() => expect(store.saving).toBe(true));
+    act(() => window.dispatchEvent(new Event("focus")));
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    await act(async () => { finish(); await result; });
+    mocks.refresh.mockImplementationOnce(async (current: Workspace) => ({ ...current,
+      apps: current.apps.map((app) => ({ ...app, images: ["fresh-image"] })) }));
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(store.apps[0]).toMatchObject({ company: "Saved company", images: ["fresh-image"] });
+  });
+
+  it("keeps existing images after a renewal failure and retries on the next focus", async () => {
+    mocks.load.mockResolvedValue({ ...empty("alice"), apps: [{ ...application, id: "one", images: ["current-image"] }] });
+    await signIn("alice");
+    mocks.refresh.mockRejectedValueOnce(new Error("signing unavailable"));
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(store.apps[0].images).toEqual(["current-image"]);
+    expect(store.loadError).toBeNull();
+    expect(store.toasts).toEqual([]);
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(mocks.refresh).toHaveBeenCalledTimes(2);
+  });
   it("updates a profile name without resubmitting an unchanged email address", async () => {
     await signIn("alice");
     await act(async () => { expect(await store.updateUser({ name: " Alice Updated ", email: " alice@example.com " })).toBe(true); });
