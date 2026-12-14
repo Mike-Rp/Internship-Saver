@@ -93,6 +93,64 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("saved workspace", () => {
+  it("duplicates a note with independent identity and links while sharing attachment references", async () => {
+    const source = { ...SEED_NOTES[0], id: "source", pinned: true, createdAt: 1,
+      images: ["https://signed.example/shared"],
+      links: [{ id: "old-link", url: "https://example.com", label: "Job" }],
+    };
+    mocks.load.mockResolvedValue({ ...empty("alice"), notes: [source] });
+    await signIn("alice");
+    await act(async () => { expect(await store.duplicateNote("source")).toBe(true); });
+    const [copy, original] = store.notes;
+    expect(copy.id).not.toBe(source.id);
+    expect(copy.createdAt).toBeGreaterThan(source.createdAt);
+    expect(copy).toMatchObject({ title: source.title + " (copy)", pinned: false, images: source.images });
+    expect(copy.links[0]).toMatchObject({ url: source.links[0].url, label: "Job" });
+    expect(copy.links[0].id).not.toBe(source.links[0].id);
+    expect(copy.links[0]).not.toBe(source.links[0]);
+    expect(original).toEqual(source);
+    expect(mocks.save).toHaveBeenCalledWith("notes", copy, "alice", true);
+  });
+
+  it("keeps notes intact on failed pin, duplicate, and delete operations", async () => {
+    const source = { ...SEED_NOTES[0], id: "source", pinned: false };
+    mocks.load.mockResolvedValue({ ...empty("alice"), notes: [source] });
+    await signIn("alice");
+    mocks.save.mockRejectedValue(new Error("offline"));
+    mocks.remove.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => {
+      expect(await store.togglePin("source")).toBe(false);
+      expect(await store.duplicateNote("source")).toBe(false);
+      expect(await store.deleteNote("source")).toBe(false);
+    });
+    expect(store.notes).toEqual([source]);
+    expect(store.saving).toBe(false);
+  });
+
+  it("serializes pin toggles and removes only the selected note after confirmed deletion", async () => {
+    const source = { ...SEED_NOTES[0], id: "source", pinned: false };
+    const other = { ...source, id: "other" };
+    mocks.load.mockResolvedValue({ ...empty("alice"), notes: [source, other] });
+    await signIn("alice");
+    await act(async () => {
+      await Promise.all([store.togglePin("source"), store.togglePin("source")]);
+      expect(await store.deleteNote("source")).toBe(true);
+    });
+    expect(mocks.save.mock.calls.map((call) => call[1].pinned)).toEqual([true, false]);
+    expect(mocks.remove).toHaveBeenCalledWith("notes", "source", "alice");
+    expect(store.notes).toEqual([other]);
+  });
+
+  it("rejects edits, pinning, and duplication of missing notes without persistence", async () => {
+    await signIn("alice");
+    await act(async () => {
+      expect(await store.updateNote("missing", { title: "Edit" })).toBe(false);
+      expect(await store.togglePin("missing")).toBe(false);
+      expect(await store.duplicateNote("missing")).toBe(false);
+    });
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(store.notes).toEqual([]);
+  });
   it("synchronizes theme preferences changed in another browser tab", () => {
     act(() =>
       window.dispatchEvent(
