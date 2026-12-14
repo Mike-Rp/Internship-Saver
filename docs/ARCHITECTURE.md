@@ -1,5 +1,7 @@
 # Application boundaries
 
+For stage, date, reminder, and export semantics, see [record rules](DATA_RULES.md).
+
 ## Rendering and navigation
 
 `src/main.tsx` mounts `App`. `src/App.tsx` owns the reduced-motion configuration,
