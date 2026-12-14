@@ -93,6 +93,49 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("saved workspace", () => {
+  it("keeps loaded records, drafts, and navigation during same-account token refresh", async () => {
+    mocks.load.mockResolvedValue({ ...empty("alice"), apps: [{ ...application, id: "one" }] });
+    await signIn("alice");
+    act(() => {
+      store.navigate("notes");
+      store.openForm("one");
+      store.openDetail("one");
+      store.openNoteForm(null);
+      mocks.listener?.("TOKEN_REFRESHED", session("alice"));
+    });
+    expect(store.route).toBe("notes");
+    expect(store.apps[0].id).toBe("one");
+    expect(store.form).toMatchObject({ open: true, id: "one" });
+    expect(store.detail).toMatchObject({ open: true, id: "one" });
+    expect(store.noteForm.open).toBe(true);
+    expect(mocks.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears every private surface when the signed-in owner changes", async () => {
+    await signIn("alice");
+    act(() => {
+      store.openForm("app"); store.openDetail("app");
+      store.openNoteForm("note"); store.openNoteDetail("note");
+    });
+    await signIn("bob");
+    for (const surface of [store.form, store.detail, store.noteForm, store.noteDetail])
+      expect(surface).toMatchObject({ open: false, id: null });
+    expect(store.user?.email).toBe("bob@example.com");
+  });
+
+  it("handles unknown hash routes and redirects signed-in users away from account pages", async () => {
+    act(() => {
+      window.location.hash = "#/unknown-page";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(store.route).toBe("landing");
+    await signIn("alice");
+    act(() => {
+      window.location.hash = "#/access";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await waitFor(() => expect(store.route).toBe("dashboard"));
+  });
   it("continues queued edits after failure using the last confirmed record", async () => {
     mocks.load.mockResolvedValue({ ...empty("alice"), apps: [{ ...application, id: "one" }] });
     await signIn("alice");
