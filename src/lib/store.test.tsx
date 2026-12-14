@@ -93,6 +93,56 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("saved workspace", () => {
+  it("continues queued edits after failure using the last confirmed record", async () => {
+    mocks.load.mockResolvedValue({ ...empty("alice"), apps: [{ ...application, id: "one" }] });
+    await signIn("alice");
+    mocks.save.mockRejectedValueOnce(new Error("first write failed"));
+    await act(async () => {
+      expect(await Promise.all([
+        store.updateApp("one", { company: "Unconfirmed company" }),
+        store.updateApp("one", { role: "Confirmed role" }),
+      ])).toEqual([false, true]);
+    });
+    expect(store.apps[0]).toMatchObject({ company: application.company, role: "Confirmed role" });
+    expect(store.saving).toBe(false);
+  });
+
+  it("drops queued writes captured for an account that is no longer active", async () => {
+    await signIn("alice");
+    let finish!: () => void;
+    mocks.save.mockImplementationOnce((_table: string, item: Application) =>
+      new Promise<Application>((resolve) => { finish = () => resolve(item); }),
+    );
+    let first!: Promise<boolean>, queued!: Promise<boolean>;
+    act(() => { first = store.addApp(application); queued = store.addApp(application); });
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
+    await signIn("bob");
+    await act(async () => { finish(); expect(await Promise.all([first, queued])).toEqual([false, false]); });
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(store.apps).toEqual([]);
+    expect(store.user?.email).toBe("bob@example.com");
+    expect(store.saving).toBe(false);
+  });
+
+  it("warns before unload only while a write remains pending", async () => {
+    await signIn("alice");
+    const idle = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(idle);
+    expect(idle.defaultPrevented).toBe(false);
+    let finish!: () => void, result!: Promise<boolean>;
+    mocks.save.mockImplementationOnce((_table: string, item: Application) =>
+      new Promise<Application>((resolve) => { finish = () => resolve(item); }),
+    );
+    act(() => { result = store.addApp(application); });
+    await waitFor(() => expect(store.saving).toBe(true));
+    const pending = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(pending);
+    expect(pending.defaultPrevented).toBe(true);
+    await act(async () => { finish(); await result; });
+    const saved = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(saved);
+    expect(saved.defaultPrevented).toBe(false);
+  });
   it("publishes a converted application and source-note status only after the transaction succeeds", async () => {
     const source = { ...SEED_NOTES[0], id: "source", status: "toapply" as const };
     const other = { ...source, id: "other" };
