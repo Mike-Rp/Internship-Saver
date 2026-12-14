@@ -38,7 +38,8 @@ beforeEach(() => {
     .fn()
     .mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
   mocks.apps = [
-    application("one", "Alpha Assessment", "codeAssessment"),
+    { ...application("one", "Alpha Assessment", "codeAssessment"),
+      role: "Frontend Intern", location: "Quezon City", platform: "linkedin" },
     application("two", "Beta Confirmation", "emailConfirmation"),
     application("three", "Gamma Applied", "applied"),
   ];
@@ -47,6 +48,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("application status dropdown", () => {
+  it.each(["  FRONTEND  ", "Quezon City", "LinkedIn"])(
+    "searches role, location, and platform metadata: %s", async (query) => {
+      fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), {
+        target: { value: query },
+      });
+      await waitFor(() => expect(screen.queryByText("Beta Confirmation")).toBeNull());
+      expect(screen.getByText("Alpha Assessment")).toBeTruthy();
+      expect(screen.queryByText("Gamma Applied")).toBeNull();
+      fireEvent.click(screen.getByRole("combobox"));
+      expect(screen.getByRole("option", { name: /^All statuses.*1$/ })).toBeTruthy();
+      expect(screen.getByRole("option", { name: /^Code assessment.*1$/ })).toBeTruthy();
+      expect(mocks.apps).toHaveLength(3);
+    },
+  );
   it("replaces the status chips with one dropdown containing the new statuses and counts", () => {
     expect(screen.getAllByRole("combobox")).toHaveLength(1);
     fireEvent.click(screen.getByRole("combobox"));
