@@ -2,6 +2,21 @@ import { describe, expect, it } from "vitest";
 import { calendarDay, calendarIso, parseCalendarDate } from "./calendar";
 
 describe("local calendar dates", () => {
+  it.each([
+    ["1600-02-29", true], ["1700-02-29", false], ["1800-02-29", false],
+    ["1900-02-29", false], ["2000-02-29", true], ["2100-02-29", false],
+    ["2400-02-29", true], ["0001-01-01", true], ["9999-12-31", true],
+  ] as const)("applies Gregorian century and supported-year boundaries to %s", (value, valid) => {
+    const date = parseCalendarDate(value);
+    if (valid) expect(calendarIso(date!)).toBe(value);
+    else expect(date).toBeNull();
+  });
+
+  it.each(["2026-1-01", "2026-01-1", "26-01-01", " 2026-01-01", "2026-01-01 ", "2026-01-00"])(
+    "rejects noncanonical date-only syntax: %j", (value) => {
+      expect(parseCalendarDate(value)).toBeNull();
+    },
+  );
   it.each(["2026-12-01", "2028-02-29", "0099-01-01"])(
     "round-trips %s without UTC conversion",
     (value) => {
