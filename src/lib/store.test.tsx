@@ -13,10 +13,12 @@ const mocks = vi.hoisted(() => ({
   profile: vi.fn(),
   move: vi.fn(),
   remove: vi.fn(),
+  authUpdate: vi.fn(),
 }));
 vi.mock("./supabase", () => {
   const client = {
     auth: {
+      updateUser: mocks.authUpdate,
       onAuthStateChange: (listener: typeof mocks.listener) => {
         mocks.listener = listener;
         listener?.("INITIAL_SESSION", null);
@@ -84,6 +86,7 @@ beforeEach(() => {
     ...patch,
   }));
   mocks.move.mockImplementation(async (item: Application) => item);
+  mocks.authUpdate.mockResolvedValue({ error: null });
   render(
     <StoreProvider>
       <Probe />
@@ -93,6 +96,34 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("saved workspace", () => {
+  it("updates a profile name without resubmitting an unchanged email address", async () => {
+    await signIn("alice");
+    await act(async () => { expect(await store.updateUser({ name: " Alice Updated ", email: " alice@example.com " })).toBe(true); });
+    expect(mocks.authUpdate).not.toHaveBeenCalled();
+    expect(mocks.profile).toHaveBeenCalledWith("alice", { name: "Alice Updated" });
+    expect(store.user?.name).toBe("Alice Updated");
+  });
+
+  it("requests email confirmation before saving the profile name", async () => {
+    await signIn("alice");
+    await act(async () => { expect(await store.updateUser({ name: " Alice Updated ", email: " new@example.com " })).toBe(true); });
+    expect(mocks.authUpdate).toHaveBeenCalledExactlyOnceWith({ email: "new@example.com" });
+    expect(mocks.profile).toHaveBeenCalledWith("alice", { name: "Alice Updated" });
+    expect(mocks.authUpdate.mock.invocationCallOrder[0]).toBeLessThan(mocks.profile.mock.invocationCallOrder[0]);
+    expect(store.toasts).toContainEqual(expect.objectContaining({ tone: "neutral",
+      message: "Check your email to confirm the new address." }));
+    expect(store.user?.email).toBe("alice@example.com");
+  });
+
+  it("keeps the existing profile when an email update is rejected and permits retry", async () => {
+    await signIn("alice");
+    mocks.authUpdate.mockResolvedValueOnce({ error: new Error("email rejected") });
+    await act(async () => { expect(await store.updateUser({ name: "New name", email: "new@example.com" })).toBe(false); });
+    expect(mocks.profile).not.toHaveBeenCalled();
+    expect(store.user?.name).toBe("alice");
+    await act(async () => { expect(await store.updateUser({ name: "New name", email: "new@example.com" })).toBe(true); });
+    expect(store.user?.name).toBe("New name");
+  });
   it("keeps loaded records, drafts, and navigation during same-account token refresh", async () => {
     mocks.load.mockResolvedValue({ ...empty("alice"), apps: [{ ...application, id: "one" }] });
     await signIn("alice");
