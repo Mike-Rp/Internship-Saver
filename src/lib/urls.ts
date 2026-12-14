@@ -1,4 +1,4 @@
-/** Parse job links with the browser's URL rules, accepting only HTTP and HTTPS. */
+/** Normalize a single-recipient mailto link, rejecting line breaks in non-body headers. */
 export function normalizeMailto(raw: string): string | null {
   const value = raw.trim();
   if (!/^mailto:/i.test(value) || /[\u0000-\u0020\u007f]/.test(value)) return null;
@@ -15,6 +15,7 @@ export function normalizeMailto(raw: string): string | null {
   }
 }
 
+/** Normalize HTTP(S) job links; bare hostnames default to HTTPS. Credentials are rejected. */
 export function normalizeHttpUrl(raw: string): string | null {
   const value = raw.trim();
   if (!value || /[\u0000-\u0020\u007f\\]/.test(value)) return null;
