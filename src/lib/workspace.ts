@@ -186,6 +186,12 @@ export async function loadWorkspace(ownerId: string): Promise<Workspace> {
   return { ownerId, profile: normalizeProfile(profile.data, ownerId), apps, notes };
 }
 
+export function saveRecord<T extends Application>(
+  table: "applications", item: T, ownerId: string, insert?: boolean,
+): Promise<T>;
+export function saveRecord<T extends Note>(
+  table: "notes", item: T, ownerId: string, insert?: boolean,
+): Promise<T>;
 export async function saveRecord<T extends Application | Note>(
   table: "applications" | "notes",
   item: T,
