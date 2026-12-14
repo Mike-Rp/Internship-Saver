@@ -48,6 +48,37 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Supabase repository", () => {
+  it.each([
+    ["empty", () => new Response(new Blob([], { type: "image/png" })), "empty"],
+    ["unsupported", () => new Response(new Blob(["document"], { type: "application/pdf" })), "PNG"],
+    ["failed response", () => new Response(new Blob(["image"], { type: "image/png" }), { status: 500 }), "PNG"],
+    ["oversized", () => new Response(new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/png" })), "5 MB"],
+  ] as const)("rejects %s blob data at the persistence boundary before uploading", async (_name, response, message) => {
+    vi.stubGlobal("fetch", vi.fn(async () => response()));
+    await expect(saveRecord("applications", { ...item, images: ["blob:invalid"] }, "alice", true))
+      .rejects.toThrow(message);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.signed).not.toHaveBeenCalled();
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  it("rejects uploads completed after cache cleanup and permits a fresh attempt", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Blob(["image"], { type: "image/png" }))));
+    let finish!: (value: { error: null }) => void;
+    mocks.upload.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValue({ error: null });
+    mocks.signed.mockResolvedValue({ data: { signedUrl: "https://signed.example/fresh" }, error: null });
+    mocks.from.mockReturnValue(query({ data: { id: "one" }, error: null }));
+    const record = { ...item, images: ["blob:pending"] };
+    const request = saveRecord("applications", record, "alice", true);
+    await vi.waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1));
+    clearImageCache();
+    finish({ error: null });
+    await expect(request).rejects.toThrow("upload expired");
+    expect(mocks.from).not.toHaveBeenCalled();
+    await expect(saveRecord("applications", record, "alice", true)).resolves.toMatchObject({ id: "one" });
+    expect(mocks.upload).toHaveBeenCalledTimes(2);
+  });
   it.each(["applications", "notes"] as const)(
     "scopes %s deletion to both record and owner without touching shared files",
     async (table) => {
