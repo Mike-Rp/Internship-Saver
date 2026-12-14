@@ -20,3 +20,26 @@ and `America/Los_Angeles` on pushes to `main` and pull requests.
 
 Keep regression tests with the change they protect. For code-only maintenance, preserve
 the existing component structure, Tailwind classes, design tokens, and responsive layout.
+
+## Writing regression tests
+
+Use `// @vitest-environment jsdom` for tests that render React or use browser APIs;
+pure helper tests can use the default environment. Query controls by their actual
+accessible role and name. For example, the Grid/List segmented control uses radio
+roles, while status-filter chips use buttons. Avoid copying Tailwind classes into
+tests when a user-observable outcome can establish the contract.
+
+Await async actions inside `act` and wait for observable state rather than sleeping.
+Use deferred promises to test overlapping requests and verify that rejected writes
+preserve the last confirmed data. Mock Supabase, clipboard access, object URLs, and
+animation controllers rather than calling external services or the real clipboard.
+
+Clean up rendered trees before restoring browser globals so effect cleanups can
+still use their mocks. Restore mocked globals, environment values, storage methods,
+and fake timers after each test. `vi.clearAllMocks()` clears call history; it does
+not remove mock implementations. Reinitialize implementations required by each test.
+
+`src/lib/workspace.typecheck.ts` contains compile-only record/table fixtures. It is
+included by TypeScript and must never be invoked or imported into the application.
+Run `pnpm typecheck` to verify both accepted calls and the documented
+`@ts-expect-error` cases. Vitest alone does not verify these type constraints.
