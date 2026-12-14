@@ -93,6 +93,42 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("saved workspace", () => {
+  it("publishes a converted application and source-note status only after the transaction succeeds", async () => {
+    const source = { ...SEED_NOTES[0], id: "source", status: "toapply" as const };
+    const other = { ...source, id: "other" };
+    mocks.load.mockResolvedValue({ ...empty("alice"), notes: [source, other] });
+    await signIn("alice");
+    let finish!: () => void;
+    mocks.move.mockImplementationOnce((item: Application) => new Promise<Application>((resolve) => {
+      finish = () => resolve(item);
+    }));
+    let result!: Promise<boolean>;
+    act(() => { result = store.addApp(application, "source"); });
+    await waitFor(() => expect(mocks.move).toHaveBeenCalledTimes(1));
+    expect(store.apps).toEqual([]);
+    expect(store.notes).toEqual([source, other]);
+    expect(store.saving).toBe(true);
+    await act(async () => { finish(); expect(await result).toBe(true); });
+    expect(store.apps).toHaveLength(1);
+    expect(store.notes).toEqual([{ ...source, status: "applied" }, other]);
+    expect(mocks.move).toHaveBeenCalledWith(expect.objectContaining(application), "source", "alice");
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it("preserves both collections after a failed conversion and supports a complete retry", async () => {
+    const source = { ...SEED_NOTES[0], id: "source", status: "toapply" as const };
+    mocks.load.mockResolvedValue({ ...empty("alice"), notes: [source] });
+    await signIn("alice");
+    mocks.move.mockRejectedValueOnce(new Error("transaction failed"));
+    await act(async () => { expect(await store.addApp(application, "source")).toBe(false); });
+    expect(store.apps).toEqual([]);
+    expect(store.notes).toEqual([source]);
+    await act(async () => { expect(await store.addApp(application, "source")).toBe(true); });
+    expect(store.apps).toHaveLength(1);
+    expect(store.notes[0].status).toBe("applied");
+    expect(mocks.move).toHaveBeenCalledTimes(2);
+    expect(store.saving).toBe(false);
+  });
   it("duplicates a note with independent identity and links while sharing attachment references", async () => {
     const source = { ...SEED_NOTES[0], id: "source", pinned: true, createdAt: 1,
       images: ["https://signed.example/shared"],
