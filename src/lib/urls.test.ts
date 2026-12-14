@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { isUrl, normalizeUrl } from "./notes";
 import { normalizeHttpUrl, normalizeMailto } from "./urls";
 describe("email contact links", () => {
+  it.each([
+    "mailto:hr%ZZ@example.com",
+    "mailto:hr%40example.com%2Cother%40example.com",
+    "mailto:hr@example.com?SUBJECT=Hello%0D%0ABcc%3Aother%40example.com",
+    "mailto:hr@example.com?subject=Safe&subject=Unsafe%0Aheader",
+    "mailto:hr@example.com?cc=other%40example.com%0AInjected",
+  ])("rejects encoded recipient and header injection: %s", (value) => {
+    expect(normalizeMailto(value)).toBeNull();
+  });
   it("accepts encoded addresses and legitimate mail headers", () => {
     expect(normalizeMailto("MAILTO:hr@example.com?subject=Internship&body=Hello%0Athere")).toBe(
       "mailto:hr@example.com?subject=Internship&body=Hello%0Athere",
@@ -19,6 +28,17 @@ describe("email contact links", () => {
 });
 
 describe("HTTP job links", () => {
+  it.each([
+    "//example.com/jobs",
+    "https://user@example.com/jobs",
+    "https://user%40company:secret@example.com/jobs",
+    "https://example.com\\@evil.example/jobs",
+    "https://example.com/\u0000jobs",
+    "https://example.com/\u007fjobs",
+    "https://example.com/jo\tbs",
+  ])("rejects ambiguous authority and embedded controls: %s", (value) => {
+    expect(normalizeHttpUrl(value)).toBeNull();
+  });
   it.each([
     "https://jobs.example.com?search=web&location=PH",
     "https://jobs.example.com#internships",
