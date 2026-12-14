@@ -1,5 +1,5 @@
 import { CalendarClock } from 'lucide-react'
-import { deadlineInfo, NOTE_PLATFORM_LABEL, type Note, type NotePlatform, type NoteStatus } from '../lib/notes'
+import { deadlineInfo, NOTE_PLATFORM_LABEL, type NotePlatform, type NoteStatus } from '../lib/notes'
 export { noteToApplication } from '../lib/noteApplication'
 import { cx, PlatformIcon } from './ui'
 
