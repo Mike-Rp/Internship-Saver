@@ -10,15 +10,10 @@ import {
 import { trimApplication, trimNote } from "./trimFields";
 import { normalizeHttpUrl } from "./urls";
 import mapConcurrent from "./mapConcurrent";
-import { normalizeProfile } from "./profile";
+import { normalizeProfile, type Profile } from "./profile";
 import { readApplication, readNote } from "./recordData";
 
-export interface Profile {
-  id: string;
-  name: string;
-  goal: number;
-  dismissed: string[];
-}
+export type { Profile } from "./profile";
 
 export interface Workspace {
   ownerId: string;

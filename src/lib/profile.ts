@@ -1,4 +1,9 @@
-import type { Profile } from "./workspace";
+export interface Profile {
+  id: string;
+  name: string;
+  goal: number;
+  dismissed: string[];
+}
 
 export function normalizeProfile(value: unknown, ownerId: string): Profile {
   if (!value || typeof value !== "object" || !("id" in value) || value.id !== ownerId)
