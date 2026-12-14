@@ -5,8 +5,10 @@ import {
   clearImageCache,
   createApplicationFromNote,
   displayImages,
+  deleteRecord,
   loadWorkspace,
   saveRecord,
+  saveProfile,
 } from "./workspace";
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), upload: vi.fn(), signed: vi.fn(), rpc: vi.fn() }));
@@ -33,7 +35,7 @@ const item: Application = {
 };
 function query(result: object) {
   const builder: Record<string, unknown> = {};
-  for (const name of ["select", "eq", "order", "range", "update", "insert"])
+  for (const name of ["select", "eq", "order", "range", "update", "insert", "delete"])
     builder[name] = vi.fn(() => builder);
   builder.single = vi.fn(async () => result);
   builder.then = (resolve: (value: object) => unknown) => Promise.resolve(result).then(resolve);
@@ -46,6 +48,51 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Supabase repository", () => {
+  it.each(["applications", "notes"] as const)(
+    "scopes %s deletion to both record and owner without touching shared files",
+    async (table) => {
+      const builder = query({ data: { id: "record" }, error: null });
+      mocks.from.mockReturnValue(builder);
+      await deleteRecord(table, "record", "alice");
+      expect(mocks.from).toHaveBeenCalledExactlyOnceWith(table);
+      expect(builder.delete).toHaveBeenCalledTimes(1);
+      expect(builder.eq).toHaveBeenCalledWith("id", "record");
+      expect(builder.eq).toHaveBeenCalledWith("user_id", "alice");
+      expect(mocks.upload).not.toHaveBeenCalled();
+      expect(mocks.signed).not.toHaveBeenCalled();
+    },
+  );
+
+  it("propagates deletion errors to prevent premature success announcements", async () => {
+    const error = new Error("delete denied");
+    mocks.from.mockReturnValue(query({ data: null, error }));
+    await expect(deleteRecord("notes", "record", "alice")).rejects.toBe(error);
+  });
+
+  it("scopes profile patches and returns normalized server settings", async () => {
+    const builder = query({ data: { id: "alice", name: " Alice ", goal: 21.5 }, error: null });
+    mocks.from.mockReturnValue(builder);
+    await expect(saveProfile("alice", { name: "Alice" })).resolves.toEqual({
+      id: "alice", name: "Alice", goal: 22, dismissed: [],
+    });
+    expect(builder.update).toHaveBeenCalledExactlyOnceWith({ name: "Alice" });
+    expect(builder.eq).toHaveBeenCalledExactlyOnceWith("id", "alice");
+  });
+
+  it.each([null, { id: "bob" }])("rejects unconfirmed profile writes: %j", async (data) => {
+    mocks.from.mockReturnValue(query({ data, error: null }));
+    await expect(saveProfile("alice", { goal: 30 })).rejects.toThrow("profile");
+  });
+
+  it("preserves database errors from profile writes and atomic conversion", async () => {
+    const error = new Error("policy denied");
+    mocks.from.mockReturnValue(query({ data: null, error }));
+    await expect(saveProfile("alice", { goal: 30 })).rejects.toBe(error);
+    mocks.rpc.mockResolvedValue({ data: null, error });
+    mocks.from.mockClear();
+    await expect(createApplicationFromNote(item, "note", "alice")).rejects.toBe(error);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
   it("does not report success for a missing write confirmation", async () => {
     mocks.from.mockReturnValue(query({ data: null, error: null }));
     await expect(saveRecord("applications", item, "alice", true)).rejects.toThrow("confirmed");
