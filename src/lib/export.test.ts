@@ -18,6 +18,16 @@ const app: Application = {
 };
 
 describe("readable application export", () => {
+  it("accepts immutable snapshots without reordering records or altering protected source text", () => {
+    const first = Object.freeze({ ...app, company: "Zulu", notes: "=SUM(1,2)" });
+    const second = Object.freeze({ ...app, id: "two", company: "Alpha" });
+    const snapshot = Object.freeze([first, second]);
+    const csv = applicationsCsv(snapshot);
+    expect(csv.indexOf('"Zulu"')).toBeLessThan(csv.indexOf('"Alpha"'));
+    expect(csv).toContain("\"'=SUM(1,2)\"");
+    expect(first.notes).toBe("=SUM(1,2)");
+    expect(snapshot.map((record) => record.id)).toEqual(["one", "two"]);
+  });
   it.each([
     ["saved", "Saved"],
     ["applied", "Applied"],

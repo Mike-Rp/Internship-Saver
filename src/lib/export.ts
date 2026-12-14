@@ -8,7 +8,7 @@ export function csvCell(value: string | number | undefined) {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
-export function applicationsCsv(apps: Application[]) {
+export function applicationsCsv(apps: readonly Application[]) {
   const columns = [
     "Company",
     "Role",
@@ -46,7 +46,7 @@ export function applicationsCsv(apps: Application[]) {
   return "\uFEFF" + [columns, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
 }
 
-export function downloadApplications(apps: Application[]) {
+export function downloadApplications(apps: readonly Application[]) {
   const url = URL.createObjectURL(
     new Blob([applicationsCsv(apps)], { type: "text/csv;charset=utf-8" }),
   );
