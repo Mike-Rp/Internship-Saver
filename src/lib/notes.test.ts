@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deadlineInfo, previewFor, uid } from "./notes";
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 it("uses collision-resistant note and link identifiers", () => {
   const first = uid(),
     second = uid();
@@ -9,6 +9,30 @@ it("uses collision-resistant note and link identifiers", () => {
   expect(second).not.toBe(first);
 });
 describe("link platform detection", () => {
+  it.each([
+    ["https://jobstreet.com.sg/job/123", "jobstreet"],
+    ["https://jobstreet.co.id/job/123", "jobstreet"],
+    ["https://jobstreet.com.my/job/123", "jobstreet"],
+    ["https://jobs.linkedin.com/123", "linkedin"],
+    ["https://fb.com/groups/interns", "facebook"],
+    ["https://notlinkedin.com/job", "website"],
+    ["https://facebook.com.example.net/job", "website"],
+  ])("classifies regional domains and hostname boundaries: %s", (url, platform) => {
+    expect(previewFor(url).platform).toBe(platform);
+  });
+
+  it("derives readable metadata locally without fetching the remote page", () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    expect(previewFor("https://www.linkedin.com/jobs/react_native-intern-123456?ref=mail#apply"))
+      .toMatchObject({ domain: "linkedin.com", title: "React Native Intern · LinkedIn",
+        site: "LinkedIn", platform: "linkedin" });
+    expect(previewFor("mailto:hr@example.com?subject=Internship"))
+      .toMatchObject({ site: "Email", platform: "email", domain: "hr@example.com" });
+    expect(previewFor("https://example.com/jobs/%E0%A4%A").url)
+      .toBe("https://example.com/jobs/%E0%A4%A");
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("uses the destination hostname, not platform names in paths or queries", () => {
     expect(previewFor("https://example.com/linkedin.com?via=facebook.com").platform).toBe(
       "website",
