@@ -28,7 +28,7 @@ it.each(["Grid", "List"])("orders pinned notes first and newer notes next in %s"
   ];
   mocks.store.notes = records;
   render(<Notes />);
-  fireEvent.click(screen.getByRole("radio", { name: view, exact: true }));
+  fireEvent.click(screen.getByRole("radio", { name: view }));
   expect(screen.getAllByText(/^(Pinned old|Newest|Older)$/).map((node) => node.textContent))
     .toEqual(["Pinned old", "Newest", "Older"]);
   expect(records.map((note) => note.id)).toEqual(["older", "newest", "pinned"]);
