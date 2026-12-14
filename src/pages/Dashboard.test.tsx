@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEED, type Application } from "../lib/data";
 import { SEED_NOTES, type Note } from "../lib/notes";
@@ -158,6 +158,27 @@ describe("dashboard monthly goal", () => {
 });
 
 describe("dashboard follow-up reminders", () => {
+  it("announces dismissal only after it succeeds and then shows the next due record", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 15, 12));
+    workspace([
+      { ...SEED[0], id: "first", company: "First due", status: "applied", dateApplied: "2026-12-01", followUp: "2026-12-10" },
+      { ...SEED[1], id: "second", company: "Second due", status: "applied", dateApplied: "2026-12-02", followUp: "2026-12-11" },
+    ]);
+    const store = mocks.store();
+    store.dismissFollowUp = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    store.toast = vi.fn();
+    const view = render(<Dashboard />);
+    const dismiss = screen.getByRole("button", { name: "Dismiss follow-up for First due" });
+    await act(async () => { fireEvent.click(dismiss); });
+    expect(store.toast).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(dismiss); });
+    expect(store.dismissFollowUp).toHaveBeenNthCalledWith(2, "first");
+    expect(store.toast).toHaveBeenCalledExactlyOnceWith("Dismissed First due", "neutral");
+    store.dismissed = ["first"];
+    view.rerender(<Dashboard />);
+    expect(await screen.findByRole("button", { name: "Dismiss follow-up for Second due" })).toBeTruthy();
+  });
   it("waits until the scheduled local calendar date, including when the page rerenders with unchanged records", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 11, 9, 23, 59, 59));
@@ -186,5 +207,33 @@ describe("dashboard follow-up reminders", () => {
     expect(screen.getByText("No reply after seven days")).toBeTruthy();
     expect(screen.getByText("Follow-up due Dec 10")).toBeTruthy();
     expect(screen.queryByText(/Follow-up scheduled for/)).toBeNull();
+  });
+});
+
+describe("dashboard record selection", () => {
+  it("limits recent applications to the five newest dates without sorting the source array", () => {
+    const apps = Array.from({ length: 6 }, (_, index) => ({ ...SEED[0], id: String(index),
+      company: `Company ${index}`, dateApplied: `2026-12-0${index + 1}`, status: "saved" as const }));
+    workspace(apps);
+    render(<Dashboard />);
+    const recent = screen.getByRole("heading", { name: "Recent applications" }).closest("section")!;
+    expect(within(recent).getAllByRole("listitem").map((node) => node.textContent))
+      .toEqual(["Company 5", "Company 4", "Company 3", "Company 2", "Company 1"]);
+    expect(apps[0].company).toBe("Company 0");
+  });
+
+  it("shows only the next three valid unapplied deadlines in date order", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 15, 12));
+    const dates = ["2026-12-20", "2026-12-15", "2026-12-17", "2026-12-16", "2026-12-14", "2026-02-30"];
+    workspace([], dates.map((deadline, index) => ({ ...SEED_NOTES[0], id: String(index),
+      title: `Deadline ${index}`, deadline, status: "toapply" })));
+    render(<Dashboard />);
+    const upcoming = screen.getByRole("heading", { name: "To apply" }).closest("section")!;
+    const items = within(upcoming).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent?.match(/Deadline \d/)?.[0]))
+      .toEqual(["Deadline 1", "Deadline 3", "Deadline 2"]);
+    fireEvent.click(within(items[0]).getByRole("button"));
+    expect(mocks.store().openNoteDetail).toHaveBeenCalledWith("1", { x: 10, y: 20 });
   });
 });
