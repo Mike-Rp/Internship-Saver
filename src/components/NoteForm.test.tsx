@@ -177,3 +177,38 @@ describe("note discard confirmation", () => {
     expect(screen.queryByRole("dialog", { name: "Discard changes?" })).toBeNull();
   });
 });
+
+describe("note draft validation", () => {
+  it("focuses an empty required title without attempting a write", () => {
+    render(<NoteForm />);
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    expect(screen.getByRole("alert").textContent).toContain("Give this note a title");
+    expect(document.activeElement).toBe(screen.getByLabelText("Title"));
+    expect(mocks.add).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Example", "Developer", "Developer at Example"],
+    ["Example", "", "Example"],
+    ["", "Developer", "Developer"],
+  ])("derives a missing title from company %s and position %s", async (company, position, title) => {
+    render(<NoteForm />);
+    fireEvent.change(screen.getByLabelText(/^Company/), { target: { value: ` ${company} ` } });
+    fireEvent.change(screen.getByLabelText(/^Position/), { target: { value: ` ${position} ` } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save note" })); });
+    expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ title }));
+  });
+
+  it("blocks an invalid pending link, focuses it, and preserves the rest of the draft", () => {
+    render(<NoteForm />);
+    changeTitle("Valid title");
+    const link = screen.getByRole("textbox", { name: "Link URL" });
+    fireEvent.change(link, { target: { value: "javascript:alert(1)" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save note" }));
+    expect(screen.getByRole("alert").textContent).toContain("doesn’t look like a link");
+    expect(document.activeElement).toBe(link);
+    expect(screen.getByLabelText("Title")).toHaveProperty("value", "Valid title");
+    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.close).not.toHaveBeenCalled();
+  });
+});
