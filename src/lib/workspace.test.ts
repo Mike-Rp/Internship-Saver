@@ -9,6 +9,7 @@ import {
   loadWorkspace,
   saveRecord,
   saveProfile,
+  refreshImageLinks,
 } from "./workspace";
 
 const mocks = vi.hoisted(() => ({ from: vi.fn(), upload: vi.fn(), signed: vi.fn(), rpc: vi.fn() }));
@@ -48,6 +49,37 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Supabase repository", () => {
+  it("renews private links across applications and notes without mutating workspace data", async () => {
+    mocks.signed.mockResolvedValueOnce({ data: { signedUrl: "https://signed.example/old-app" }, error: null })
+      .mockResolvedValueOnce({ data: { signedUrl: "https://signed.example/old-note" }, error: null });
+    const [appImage, noteImage] = await displayImages(["storage:alice/app-image", "storage:alice/note-image"], "alice");
+    const workspace = { ownerId: "alice", profile: { id: "alice", name: "Alice", goal: 20, dismissed: [] },
+      apps: [{ ...item, images: [appImage] }],
+      notes: [{ ...SEED_NOTES[0], images: [noteImage] }] };
+    mocks.signed.mockImplementation(async (path: string) => ({
+      data: { signedUrl: `https://signed.example/new/${path}` }, error: null,
+    }));
+    const renewed = await refreshImageLinks(workspace);
+    expect(renewed.apps[0].images).toEqual(["https://signed.example/new/alice/app-image"]);
+    expect(renewed.notes[0].images).toEqual(["https://signed.example/new/alice/note-image"]);
+    expect(renewed.apps[0].company).toBe(item.company);
+    expect(renewed.profile).toBe(workspace.profile);
+    expect(workspace.apps[0].images).toEqual([appImage]);
+    expect(workspace.notes[0].images).toEqual([noteImage]);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  it("rejects failed link renewal without changing the current image references", async () => {
+    mocks.signed.mockResolvedValueOnce({ data: { signedUrl: "https://signed.example/current" }, error: null });
+    const images = await displayImages(["storage:alice/image"], "alice");
+    const workspace = { ownerId: "alice", profile: { id: "alice", name: "Alice", goal: 20, dismissed: [] },
+      apps: [{ ...item, images }], notes: [] };
+    const error = new Error("signing unavailable");
+    mocks.signed.mockResolvedValue({ data: null, error });
+    await expect(refreshImageLinks(workspace)).rejects.toBe(error);
+    expect(workspace.apps[0].images).toEqual(["https://signed.example/current"]);
+  });
   it.each([
     ["empty", () => new Response(new Blob([], { type: "image/png" })), "empty"],
     ["unsupported", () => new Response(new Blob(["document"], { type: "application/pdf" })), "PNG"],
