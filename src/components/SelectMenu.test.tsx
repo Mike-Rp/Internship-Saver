@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SelectMenu from "./SelectMenu";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 function setup() {
   const onChange = vi.fn();
   render(
@@ -26,6 +26,41 @@ function setup() {
 }
 
 describe("themed select menu", () => {
+  it("wraps keyboard navigation while exposing a real active descendant", () => {
+    const { trigger, onChange } = setup();
+    fireEvent.keyDown(trigger, { key: "Home" });
+    const active = () => document.getElementById(trigger.getAttribute("aria-activedescendant")!);
+    expect(active()?.textContent).toContain("All statuses");
+    expect(trigger.getAttribute("aria-controls")).toBe(screen.getByRole("listbox").id);
+    fireEvent.keyDown(trigger, { key: "ArrowUp" });
+    expect(active()?.textContent).toContain("Code assessment");
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    expect(active()?.textContent).toContain("All statuses");
+    fireEvent.keyDown(trigger, { key: "End" });
+    fireEvent.keyDown(trigger, { key: "Home" });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(trigger, { key: " " });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("all");
+    expect(trigger.hasAttribute("aria-activedescendant")).toBe(false);
+  });
+
+  it("expires typeahead and ignores modified shortcut keys", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    const { trigger, onChange } = setup();
+    fireEvent.keyDown(trigger, { key: "c", ctrlKey: true });
+    fireEvent.keyDown(trigger, { key: "c", metaKey: true });
+    fireEvent.keyDown(trigger, { key: "c", altKey: true });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.keyDown(trigger, { key: "c" });
+    fireEvent.keyDown(trigger, { key: "o" });
+    expect(document.getElementById(trigger.getAttribute("aria-activedescendant")!)?.textContent)
+      .toContain("Code assessment");
+    now.mockReturnValue(2000);
+    fireEvent.keyDown(trigger, { key: "a" });
+    fireEvent.keyDown(trigger, { key: "p" });
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("applied");
+  });
   it("opens an accessible menu with the selected option and counts", () => {
     const { trigger } = setup();
     fireEvent.click(trigger);
