@@ -39,6 +39,30 @@ Shared dialog focus handling lives in `useDialogFocus.ts`; overlapping surfaces
 share scroll-lock ownership through `bodyScrollLock.ts`. A surface should release
 only its own lock, including when another surface stays open.
 
+### Adding modal content
+
+Reuse `Surface` or `ConfirmDialog` for new modal content. `Surface` supplies the
+portal, responsive container, dialog label, focus ownership, and scroll lock.
+Its `label` is the accessible dialog name. Give controls accessible names through
+the existing primitives rather than adding separate window-level Escape handlers.
+
+The focus hook selects the top layer by priority, then React dialog depth, then
+registration order. Lower registered dialogs become inert and hidden from assistive
+technology while a higher layer is active. Backdrop dismissal also checks top-layer
+ownership. Keep nested portals inside `DialogDepthContext` so equal-priority
+children retain their ordering.
+
+The default focus target is a usable `[data-dialog-initial-focus]` or `[autofocus]`
+element, then the first available tab stop, then the dialog itself. Make the
+container focusable with `tabIndex={-1}` when using the hook directly. Calendar
+and image-viewer code are examples of direct consumers.
+
+Focus restoration runs in passive cleanup after React's selection restoration.
+Exiting motion content becomes inert immediately even while it remains mounted.
+Do not independently move focus back to a trigger or restore a captured body
+overflow value during that exit. Test overlapping closes, removed triggers, and
+desktop/mobile container replacement with the shared dialog tests.
+
 `useSubmissionGuard` acquires a synchronous lock before React renders pending
 state. A failed operation must release the lock and preserve the draft. Form
 success animations may intentionally hold the lock until the form resets.
