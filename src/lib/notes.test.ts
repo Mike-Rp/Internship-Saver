@@ -43,6 +43,19 @@ describe("link platform detection", () => {
   });
 });
 describe("note deadlines", () => {
+  it.each([
+    ["2026-12-08", -1, false, true, "1d overdue"],
+    ["2026-12-09", 0, true, false, "Today"],
+    ["2026-12-10", 1, true, false, "Tomorrow"],
+    ["2026-12-12", 3, true, false, "In 3 days"],
+    ["2026-12-13", 4, false, false, "In 4 days"],
+  ] as const)("classifies the urgency boundary for %s", (iso, days, soon, past, relative) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 9, 23, 59, 59));
+    expect(deadlineInfo(iso)).toMatchObject({ days, soon, past, relative });
+    vi.setSystemTime(new Date(2026, 11, 9, 0, 0, 1));
+    expect(deadlineInfo(iso)).toMatchObject({ days, soon, past, relative });
+  });
   it.each(["2026-02-30", "bad-date", "2026-12-01T10:00:00Z", undefined])(
     "ignores invalid deadline %s",
     (date) => {
