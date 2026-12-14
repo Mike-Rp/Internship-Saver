@@ -49,6 +49,46 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Supabase repository", () => {
+  it("requests an empty final page for an exact page boundary using stable owner-scoped ordering", async () => {
+    const builders: ReturnType<typeof query>[] = [];
+    const page = Array.from({ length: 500 }, (_, index) => ({ id: String(index), data: item }));
+    mocks.from.mockImplementation((table: string) => {
+      if (table === "profiles") return query({ data: { id: "alice" }, error: null });
+      if (table === "notes") return query({ data: [], error: null });
+      const builder = query({ data: builders.length ? [] : page, error: null });
+      builders.push(builder);
+      return builder;
+    });
+    expect((await loadWorkspace("alice")).apps).toHaveLength(500);
+    expect(builders).toHaveLength(2);
+    expect(builders[0].range).toHaveBeenCalledExactlyOnceWith(0, 499);
+    expect(builders[1].range).toHaveBeenCalledExactlyOnceWith(500, 999);
+    for (const builder of builders) {
+      expect(builder.eq).toHaveBeenCalledWith("user_id", "alice");
+      expect(builder.order).toHaveBeenNthCalledWith(1, "created_at", { ascending: false });
+      expect(builder.order).toHaveBeenNthCalledWith(2, "id");
+    }
+  });
+
+  it("rejects a failed later page instead of presenting a truncated workspace", async () => {
+    const error = new Error("second page failed");
+    let page = 0;
+    mocks.from.mockImplementation((table: string) => {
+      if (table === "profiles") return query({ data: { id: "alice" }, error: null });
+      if (table === "notes") return query({ data: [], error: null });
+      return query(page++ === 0
+        ? { data: Array.from({ length: 500 }, (_, id) => ({ id: String(id), data: item })), error: null }
+        : { data: null, error });
+    });
+    await expect(loadWorkspace("alice")).rejects.toBe(error);
+  });
+
+  it.each([undefined, "", 12])("rejects records with unusable identifiers: %s", async (id) => {
+    mocks.from.mockImplementation((table: string) => table === "profiles"
+      ? query({ data: { id: "alice" }, error: null })
+      : query({ data: [{ id, data: item }], error: null }));
+    await expect(loadWorkspace("alice")).rejects.toThrow("no identifier");
+  });
   it("renews private links across applications and notes without mutating workspace data", async () => {
     mocks.signed.mockResolvedValueOnce({ data: { signedUrl: "https://signed.example/old-app" }, error: null })
       .mockResolvedValueOnce({ data: { signedUrl: "https://signed.example/old-note" }, error: null });
