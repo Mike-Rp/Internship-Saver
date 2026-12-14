@@ -21,3 +21,27 @@ it("propagates failures and does not start the rest of a failed batch", async ()
   expect(map).toHaveBeenCalledTimes(2);
   expect(await mapConcurrent([], 4, map)).toEqual([]);
 });
+
+it.each([0, -1, 1.5, NaN, Infinity, -Infinity])(
+  "rejects invalid concurrency %s before starting work",
+  async (limit) => {
+    const map = vi.fn(async (value: number) => value);
+    await expect(mapConcurrent([1], limit, map)).rejects.toBeInstanceOf(RangeError);
+    expect(map).not.toHaveBeenCalled();
+  },
+);
+
+it("preserves positions when workers finish in reverse order", async () => {
+  const input = Object.freeze(["first", "second", "third"]);
+  const complete: Array<() => void> = [];
+  const result = mapConcurrent(input, 3, (value, index) =>
+    new Promise<string>((resolve) => {
+      complete[index] = () => resolve(`${index}:${value}`);
+    }),
+  );
+  complete[2]();
+  complete[1]();
+  complete[0]();
+  await expect(result).resolves.toEqual(["0:first", "1:second", "2:third"]);
+  expect(input).toEqual(["first", "second", "third"]);
+});
