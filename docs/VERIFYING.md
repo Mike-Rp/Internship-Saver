@@ -9,6 +9,10 @@ then runs the TypeScript checks and production build. Build output goes to `dist
 Unit tests mock Supabase and require no project credentials or manual dashboard steps.
 Keep real environment values in the ignored `.env` file; `.env.example` documents the expected names.
 
+The test script limits parallel workers to two. Running every DOM test file at once
+can exhaust local resources and trigger unrelated test timeouts. Keep the existing
+timeouts and assertions; use `pnpm test` for the bounded full-suite run.
+
 For focused checks, use `pnpm exec vitest run` followed by the relevant test files.
 Calendar-date changes should cover local midnight, adjacent months, New Year, leap day,
 and daylight-saving transitions. GitHub Actions runs the complete checks in `Asia/Manila`

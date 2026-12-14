@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
-    "test": "vitest run",
+    "test": "vitest run --maxWorkers=2",
     "check": "npm run test && npm run build",
     "preview": "vite preview",
     "format": "oxfmt"
