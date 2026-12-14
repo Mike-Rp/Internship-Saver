@@ -20,6 +20,39 @@ function setup(extra: Partial<React.ComponentProps<typeof DatePicker>> = {}) {
 }
 
 describe("themed date picker", () => {
+  it.each([
+    ["2024-02-28", "ArrowRight", "2024-02-29", "February 2024"],
+    ["2024-02-29", "ArrowRight", "2024-03-01", "March 2024"],
+    ["2026-12-31", "ArrowRight", "2027-01-01", "January 2027"],
+    ["2027-01-01", "ArrowLeft", "2026-12-31", "December 2026"],
+  ])("navigates calendar boundaries from %s without choosing a date", (value, key, next, month) => {
+    const { onChange } = setup({ value });
+    fireEvent.keyDown(document.activeElement!, { key });
+    expect(document.activeElement?.getAttribute("data-date")).toBe(next);
+    expect(screen.getByText(month)).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(document.activeElement!);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(next);
+  });
+
+  it("clamps initial focus to the minimum and prevents backward navigation", () => {
+    const { onChange } = setup({ value: "2026-11-01", min: "2026-12-09" });
+    expect(document.activeElement?.getAttribute("data-date")).toBe("2026-12-09");
+    expect((screen.getByRole("button", { name: "Previous month" }) as HTMLButtonElement).disabled)
+      .toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    fireEvent.keyDown(document.activeElement!, { key: "PageUp" });
+    expect(document.activeElement?.getAttribute("data-date")).toBe("2026-12-09");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("moves Home and End to the same calendar week", () => {
+    setup();
+    fireEvent.keyDown(document.activeElement!, { key: "Home" });
+    expect(document.activeElement?.getAttribute("data-date")).toBe("2026-12-06");
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(document.activeElement?.getAttribute("data-date")).toBe("2026-12-12");
+  });
   it("selects a local calendar date and restores focus to the field", () => {
     const { onChange, trigger } = setup();
     fireEvent.click(screen.getByRole("button", { name: "Saturday, December 12, 2026" }));
