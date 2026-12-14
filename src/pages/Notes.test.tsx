@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Notes from "./Notes";
+import type { Note } from "../lib/notes";
 
 const mocks = vi.hoisted(() => ({ store: {} as Record<string, unknown>, add: vi.fn() }));
 vi.mock("../lib/store", () => ({ useStore: () => mocks.store,
@@ -15,6 +16,36 @@ beforeEach(() => {
     toast: vi.fn(), openNoteForm: vi.fn(), deleteNote: vi.fn() };
 });
 afterEach(cleanup);
+
+const baseNote: Note = { id: "base", title: "Target", platform: "other", body: "",
+  links: [], images: [], reminder: false, status: "toapply", pinned: false, createdAt: 0 };
+
+it.each(["Grid", "List"])("orders pinned notes first and newer notes next in %s", (view) => {
+  const records = [
+    { ...baseNote, id: "older", title: "Older", createdAt: 100 },
+    { ...baseNote, id: "newest", title: "Newest", createdAt: 300 },
+    { ...baseNote, id: "pinned", title: "Pinned old", pinned: true, createdAt: 1 },
+  ];
+  mocks.store.notes = records;
+  render(<Notes />);
+  fireEvent.click(screen.getByRole("radio", { name: view, exact: true }));
+  expect(screen.getAllByText(/^(Pinned old|Newest|Older)$/).map((node) => node.textContent))
+    .toEqual(["Pinned old", "Newest", "Older"]);
+  expect(records.map((note) => note.id)).toEqual(["older", "newest", "pinned"]);
+});
+
+it.each([
+  { body: "Contains NEEDLE" }, { company: "Needle company" }, { position: "Needle role" },
+  { links: [{ id: "link", url: "https://example.com/needle" }] },
+  { links: [{ id: "link", url: "https://example.com", label: "Needle opportunity" }] },
+])("searches note metadata case-insensitively: %j", async (fields) => {
+  mocks.store.notes = [{ ...baseNote, ...fields }, { ...baseNote, id: "other", title: "Unmatched" }];
+  render(<Notes />);
+  fireEvent.change(screen.getByRole("textbox", { name: "Search notes" }), { target: { value: "  needle  " } });
+  await waitFor(() => expect(screen.queryByText("Unmatched")).toBeNull());
+  expect(screen.getByRole("button", { name: "Target" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /^All\s*1$/ }).textContent).toContain("1");
+});
 
 it("creates a short text note with default capture metadata and clears only after success", async () => {
   render(<Notes />);
