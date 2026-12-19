@@ -49,6 +49,27 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Supabase repository", () => {
+  it.each([true, false])("persists the chosen application type in JSON on save (insert=%s)", async (insert) => {
+    const builder = query({ data: { id: "one" }, error: null });
+    mocks.from.mockReturnValue(builder);
+    const saved = await saveRecord("applications", { ...item, applicationType: "job" }, "alice", insert);
+    expect(insert ? builder.insert : builder.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ applicationType: "job" }) }),
+    );
+    expect(saved.applicationType).toBe("job");
+  });
+
+  it("loads saved application types while leaving older JSON records unclassified", async () => {
+    mocks.from.mockImplementation((table: string) => table === "profiles"
+      ? query({ data: { id: "alice" }, error: null })
+      : query({ data: table === "notes" ? [] : [
+        { id: "job", data: { ...item, applicationType: "job" } },
+        { id: "internship", data: { ...item, applicationType: "internship" } },
+        { id: "legacy", data: item },
+      ], error: null }));
+    expect((await loadWorkspace("alice")).apps.map((app) => app.applicationType))
+      .toEqual(["job", "internship", undefined]);
+  });
   it("requests an empty final page for an exact page boundary using stable owner-scoped ordering", async () => {
     const builders: ReturnType<typeof query>[] = [];
     const page = Array.from({ length: 500 }, (_, index) => ({ id: String(index), data: item }));

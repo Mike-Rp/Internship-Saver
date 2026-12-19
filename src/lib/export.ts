@@ -1,4 +1,4 @@
-import { PLATFORM_META, SETUP_META, STATUS_META, type Application } from "./data";
+import { APPLICATION_TYPE_LABEL, PLATFORM_META, SETUP_META, STATUS_META, type Application } from "./data";
 
 // Quoting protects separators; a leading apostrophe prevents spreadsheet formulas.
 export function csvCell(value: string | number | undefined) {
@@ -25,6 +25,7 @@ export function applicationsCsv(apps: readonly Application[]) {
     "Rejection reason",
     "Email confirmation received",
     "Code assessment",
+    "Application type",
   ];
   const rows = apps.map((app) => [
     app.company,
@@ -42,6 +43,7 @@ export function applicationsCsv(apps: readonly Application[]) {
     app.rejectionReason,
     app.timeline.emailConfirmation,
     app.timeline.codeAssessment,
+    app.applicationType ? APPLICATION_TYPE_LABEL[app.applicationType] : undefined,
   ]);
   return "\uFEFF" + [columns, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
 }

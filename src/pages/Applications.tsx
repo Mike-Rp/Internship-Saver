@@ -3,6 +3,7 @@ import { GripVertical, Kanban, List, Plus, Search, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
   applicationDateLabel,
+  APPLICATION_TYPE_LABEL,
   formatDate,
   STAGES,
   STATUS_META,
@@ -11,6 +12,7 @@ import {
 } from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
 import AppRow from "../components/AppRow";
+import ApplicationTypeBadge from "../components/ApplicationTypeBadge";
 import SelectMenu from "../components/SelectMenu";
 import {
   Button,
@@ -45,7 +47,11 @@ export default function Applications() {
   const searched = useMemo(() => {
     const s = q.trim().toLowerCase();
     return apps.filter(
-      (a) => !s || `${a.company} ${a.role} ${a.location} ${a.platform}`.toLowerCase().includes(s),
+      (a) =>
+        !s ||
+        `${a.company} ${a.role} ${a.location} ${a.platform} ${a.applicationType ? APPLICATION_TYPE_LABEL[a.applicationType] : ""}`
+          .toLowerCase()
+          .includes(s),
     );
   }, [apps, q]);
   const filtered = filter === "all" ? searched : searched.filter((a) => a.status === filter);
@@ -359,6 +365,9 @@ function BoardCard({
           <StatusPill status={app.status} />
         </div>
         <ProgressBar value={app.progress} status={app.status} />
+        {app.applicationType && (
+          <div><ApplicationTypeBadge type={app.applicationType} /></div>
+        )}
       </button>
       <span
         onPointerDown={(e) => {

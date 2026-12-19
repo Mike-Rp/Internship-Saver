@@ -11,12 +11,18 @@ export type Status =
   | "noreply";
 export type Platform = "jobstreet" | "linkedin" | "facebook" | "email" | "other";
 export type Setup = "onsite" | "remote" | "hybrid";
+export type ApplicationType = "internship" | "job";
+export const APPLICATION_TYPE_LABEL: Record<ApplicationType, string> = {
+  internship: "Internship",
+  job: "Job",
+};
 export type TimelineEvent = Status;
 
 export interface Application {
   id: string;
   company: string;
   role: string;
+  applicationType?: ApplicationType;
   setup: Setup;
   location: string;
   platform: Platform;

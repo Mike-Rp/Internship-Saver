@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import {
   DEFAULT_PROGRESS,
+  APPLICATION_TYPE_LABEL,
   applicationDateLabel,
   formatDate,
   PLATFORM_META,
@@ -64,6 +65,7 @@ type Draft = Omit<Application, "id">;
 const blank = (): Draft => ({
   company: "",
   role: "",
+  applicationType: "internship",
   setup: "remote",
   location: "",
   platform: "linkedin",
@@ -146,7 +148,9 @@ export default function ApplicationForm() {
 
   useEffect(() => {
     if (!form.open) return;
-    const init = editing ? { ...blank(), ...editing } : { ...blank(), ...form.prefill };
+    const init = editing
+      ? { ...blank(), ...editing, applicationType: editing.applicationType }
+      : { ...blank(), ...form.prefill };
     setD(init);
     imageList.current = init.images;
     snapshot.current = JSON.stringify(editing ? init : blank());
@@ -586,6 +590,18 @@ function StepRole({ d, set, errors }: { d: Draft; set: SetFn; errors: Record<str
           onChange={(e) => set("role", e.target.value)}
           error={errors.role}
           placeholder="e.g. UX/UI Intern"
+        />
+      </Field>
+      <Field label="Application type">
+        <Segmented
+          label="Application type"
+          value={d.applicationType ?? "unset"}
+          onChange={(value) => set("applicationType", value === "unset" ? undefined : value)}
+          options={[
+            { value: "internship", label: "Internship" },
+            { value: "job", label: "Job" },
+            { value: "unset", label: "Not set" },
+          ]}
         />
       </Field>
       <Field label="Work setup">
@@ -1042,6 +1058,10 @@ function StepReview({
             </p>
           </div>
         </div>
+        <Row
+          label="Application type"
+          value={d.applicationType ? APPLICATION_TYPE_LABEL[d.applicationType] : "Not set"}
+        />
         <Row
           label="Work setup"
           value={`${SETUP_META[d.setup]}${d.location ? ` · ${d.location}` : ""}`}

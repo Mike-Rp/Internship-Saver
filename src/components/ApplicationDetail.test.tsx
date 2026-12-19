@@ -27,6 +27,16 @@ afterEach(() => {
   else Reflect.deleteProperty(navigator, "clipboard");
 });
 
+it("shows the saved classification in application details", () => {
+  mocks.store.apps = [{ ...app, applicationType: "job" }];
+  const view = render(<ApplicationDetail />);
+  expect(screen.getByText("Job")).toBeTruthy();
+  mocks.store.apps = [{ ...app, applicationType: "internship" }];
+  view.rerender(<ApplicationDetail />);
+  expect(screen.getByText("Internship")).toBeTruthy();
+  expect(screen.queryByText("Job")).toBeNull();
+});
+
 it("handles clipboard rejection and announces a successful retry accurately", async () => {
   mocks.copy.mockRejectedValueOnce(new Error("permission denied")).mockResolvedValueOnce(undefined);
   render(<ApplicationDetail />);

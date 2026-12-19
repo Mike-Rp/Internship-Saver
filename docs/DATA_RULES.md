@@ -5,6 +5,13 @@ and `export.ts`. It is a maintenance reference, not a list of planned features.
 
 ## Application stages
 
+Applications may also have an `applicationType` of `internship` or `job`, separate
+from their progress status. New forms default to Internship. Older records without
+this field stay unclassified; editing does not infer a type from their role or
+company. The Application type selector can change or clear it. It is stored in
+the existing application JSON and exported as a readable Application type column.
+No database schema migration is required.
+
 | Stored status | Display label | Suggested progress |
 | --- | --- | --- |
 | `saved` | Saved | 10 |

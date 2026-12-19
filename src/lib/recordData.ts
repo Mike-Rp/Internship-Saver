@@ -35,6 +35,10 @@ export function readApplication(id: string, value: unknown): Application {
     id,
     company: text(row.company),
     role: text(row.role),
+    applicationType:
+      row.applicationType === "job" || row.applicationType === "internship"
+        ? row.applicationType
+        : undefined,
     location: text(row.location),
     platform: own(row.platform, Object.keys(PLATFORM_META)) ? (row.platform as Platform) : "other",
     setup: own(row.setup, Object.keys(SETUP_META)) ? (row.setup as Setup) : "remote",

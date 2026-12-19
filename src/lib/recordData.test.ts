@@ -1,6 +1,15 @@
 import { expect, it } from "vitest";
 import { readApplication, readNote } from "./recordData";
 import { DEFAULT_PROGRESS, STAGES } from "./data";
+
+it.each(["job", "internship"] as const)("retains the stored %s application type", (applicationType) => {
+  expect(readApplication("one", { applicationType }).applicationType).toBe(applicationType);
+});
+
+it.each([undefined, null, "other", "JOB", 12])("leaves missing or invalid application type %j unclassified", (applicationType) => {
+  expect(readApplication("one", { applicationType, role: "Intern", company: "Example Interns" })
+    .applicationType).toBeUndefined();
+});
 it("loads malformed legacy application values without invalid enums, dates or numbers", () => {
   expect(
     readApplication("one", {

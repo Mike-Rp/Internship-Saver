@@ -303,18 +303,20 @@ export function Segmented<T extends string>({
   value,
   onChange,
   options,
+  label,
   className,
   size = 'md',
 }: {
   value: T
   onChange: (v: T) => void
   options: { value: T; label: string; icon?: ReactNode }[]
+  label?: string
   className?: string
   size?: 'sm' | 'md'
 }) {
   const id = useId()
   return (
-    <div role="radiogroup" className={cx('flex rounded-[14px] bg-subtle p-1', className)}>
+    <div role="radiogroup" aria-label={label} className={cx('flex rounded-[14px] bg-subtle p-1', className)}>
       {options.map((o) => {
         const active = o.value === value
         return (

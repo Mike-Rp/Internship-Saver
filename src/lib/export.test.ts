@@ -68,6 +68,7 @@ describe("readable application export", () => {
         company: ' =HYPERLINK("https://example.com","click")',
         role: "+SUM(1,2)",
         status: "codeAssessment",
+        applicationType: "job",
         setup: "onsite",
         platform: "linkedin",
         location: 'Manila, "Metro"',
@@ -78,18 +79,18 @@ describe("readable application export", () => {
       { ...app, status: "emailConfirmation", timeline: {} },
     ]);
     const header =
-      '"Company","Role","Status","Setup","Location","Platform","Date applied","Contact email","Link","Progress","Follow-up","Notes","Rejection reason","Email confirmation received","Code assessment"';
+      '"Company","Role","Status","Setup","Location","Platform","Date applied","Contact email","Link","Progress","Follow-up","Notes","Rejection reason","Email confirmation received","Code assessment","Application type"';
     const firstRow = `"' =HYPERLINK(""https://example.com"",""click"")","'+SUM(1,2)","Code assessment","On-site","Manila, ""Metro""","LinkedIn","2026-12-01","","","30","","First line, with a comma\r\n\r\n  Indented ""quote""","'@SUM(1,2)","2026-12-02","2026-12-03"`;
     const secondRow =
       '"Company","Intern","Email confirmation received","Remote","Manila","Other","2026-12-01","","","30","","","","",""';
-    expect(csv).toBe(`\uFEFF${header}\r\n${firstRow}\r\n${secondRow}`);
+    expect(csv).toBe(`\uFEFF${header}\r\n${firstRow},"Job"\r\n${secondRow},""`);
   });
 
   it("exports a header-only CSV when there are no applications", () => {
     const csv = applicationsCsv([]);
     expect(csv.startsWith('\uFEFF"Company","Role","Status"')).toBe(true);
     expect(csv.split("\r\n")).toHaveLength(1);
-    expect(csv.endsWith('"Email confirmation received","Code assessment"')).toBe(true);
+    expect(csv.endsWith('"Email confirmation received","Code assessment","Application type"')).toBe(true);
   });
 });
 

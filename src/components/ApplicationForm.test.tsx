@@ -19,6 +19,41 @@ beforeEach(() => {
 afterEach(cleanup);
 const formElement = () => screen.getByRole("dialog").querySelector("form")!;
 
+it.each(["Job", "Internship"])("includes the selected %s type in Review and the saved payload", async (label) => {
+  mocks.store.form = { open: true, id: null, prefill: { company: "Example", role: "Developer" } };
+  render(<ApplicationForm />);
+  const group = screen.getByRole("radiogroup", { name: "Application type" });
+  fireEvent.click(within(group).getByRole("radio", { name: label }));
+  for (let step = 0; step < 4; step++) fireEvent.submit(formElement());
+  const reviewType = screen.getByText("Application type", { selector: "span" }).parentElement!;
+  expect(within(reviewType).getByText(label)).toBeTruthy();
+  await act(async () => { fireEvent.submit(formElement()); });
+  expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ applicationType: label.toLowerCase() }), undefined);
+});
+
+it("keeps legacy applications unclassified when editing and saving unrelated fields", async () => {
+  mocks.store.form = { open: true, id: "legacy" };
+  mocks.store.apps = [{ ...SEED[0], id: "legacy", images: [], applicationType: undefined }];
+  render(<ApplicationForm />);
+  const reviewType = screen.getByText("Application type", { selector: "span" }).parentElement!;
+  expect(within(reviewType).getByText("Not set")).toBeTruthy();
+  await act(async () => { fireEvent.submit(formElement()); });
+  expect(mocks.update).toHaveBeenCalledWith("legacy", expect.objectContaining({ applicationType: undefined }));
+});
+
+it("lets an existing classification be changed or cleared", async () => {
+  mocks.store.form = { open: true, id: "existing" };
+  mocks.store.apps = [{ ...SEED[0], id: "existing", images: [], applicationType: "job" }];
+  render(<ApplicationForm />);
+  fireEvent.click(screen.getByRole("button", { name: "Go to step 1: The role" }));
+  const group = screen.getByRole("radiogroup", { name: "Application type" });
+  expect(within(group).getByRole("radio", { name: "Job" }).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(within(group).getByRole("radio", { name: "Not set" }));
+  for (let step = 0; step < 4; step++) fireEvent.submit(formElement());
+  await act(async () => { fireEvent.submit(formElement()); });
+  expect(mocks.update).toHaveBeenCalledWith("existing", expect.objectContaining({ applicationType: undefined }));
+});
+
 it("blocks advancing an incomplete role and focuses the first invalid field", () => {
   render(<ApplicationForm />);
   fireEvent.submit(formElement());

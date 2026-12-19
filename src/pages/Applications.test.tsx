@@ -39,8 +39,8 @@ beforeEach(() => {
     .mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
   mocks.apps = [
     { ...application("one", "Alpha Assessment", "codeAssessment"),
-      role: "Frontend Intern", location: "Quezon City", platform: "linkedin" },
-    application("two", "Beta Confirmation", "emailConfirmation"),
+      role: "Frontend Intern", location: "Quezon City", platform: "linkedin", applicationType: "job" },
+    { ...application("two", "Beta Confirmation", "emailConfirmation"), applicationType: "internship" },
     application("three", "Gamma Applied", "applied"),
   ];
   render(<Applications />);
@@ -48,6 +48,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("application status dropdown", () => {
+  it("shows application type badges in both list and board views", async () => {
+    expect(screen.getByText("Job")).toBeTruthy();
+    expect(screen.getByText("Internship")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Board" }));
+    await waitFor(() => expect(document.querySelector('[data-column="applied"]')).not.toBeNull());
+    expect(screen.getByText("Job")).toBeTruthy();
+    expect(screen.getByText("Internship")).toBeTruthy();
+  });
+
+  it.each([["job", "Alpha Assessment", "Beta Confirmation"],
+    ["internship", "Beta Confirmation", "Alpha Assessment"]])(
+    "searches the %s classification", async (query, matched, excluded) => {
+      fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), { target: { value: query } });
+      await waitFor(() => expect(screen.queryByText(excluded)).toBeNull());
+      expect(screen.getByText(matched)).toBeTruthy();
+      expect(screen.queryByText("Gamma Applied")).toBeNull();
+    },
+  );
   it.each(["  FRONTEND  ", "Quezon City", "LinkedIn"])(
     "searches role, location, and platform metadata: %s", async (query) => {
       fireEvent.change(screen.getByRole("textbox", { name: "Search applications" }), {

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Lightbox from "./Lightbox";
 import ScreenshotThumbnail from "./ScreenshotThumbnail";
 import ApplicationTimeline from "./ApplicationTimeline";
+import ApplicationTypeBadge from "./ApplicationTypeBadge";
 import {
   applicationDateLabel,
   formatDate,
@@ -79,6 +80,7 @@ function DetailBody({ app }: { app: Application }) {
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 md:px-6">
         <div className="flex flex-wrap items-center gap-1.5">
           <StatusPill status={app.status} />
+          <ApplicationTypeBadge type={app.applicationType} />
           <PlatformBadge platform={app.platform} />
           <span className="inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-line px-2.5 text-xs font-medium text-muted">
             {SETUP_META[app.setup]}

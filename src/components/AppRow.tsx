@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { ChevronRight } from "lucide-react";
+import ApplicationTypeBadge from "./ApplicationTypeBadge";
 import { applicationDateLabel, formatDate, type Application } from "../lib/data";
 import { originFrom, useStore } from "../lib/store";
 import { CompanyLogo, cx, PlatformBadge, ProgressBar, StatusPill } from "./ui";
@@ -42,6 +43,11 @@ export default function AppRow({
           <div className="min-w-0">
             <p className="truncate text-[15px] font-semibold tracking-[-0.01em]">{app.company}</p>
             <p className="truncate text-[13px] text-muted">{app.role}</p>
+            {app.applicationType && (
+              <div className="mt-1.5">
+                <ApplicationTypeBadge type={app.applicationType} />
+              </div>
+            )}
           </div>
         </div>
         {!compact && (
