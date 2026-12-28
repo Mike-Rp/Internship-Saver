@@ -592,7 +592,7 @@ function Footer() {
             <LogoMark size={20} /> Internship Saver
           </div>
           <div className="flex flex-col items-center gap-1 sm:flex-row sm:gap-5">
-            <p className="text-center">© {new Date().getFullYear()} · Made by Mikhail Respicio</p>
+            <p className="text-center">© {new Date().getFullYear()} · Made by <strong className="font-semibold">Mikhail Respicio</strong></p>
             <LegalLinks />
           </div>
         </div>
