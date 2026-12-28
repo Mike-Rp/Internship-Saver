@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { mockShot, STATUS_META, type Status } from '../lib/data'
 import { useStore } from '../lib/store'
 import { CountUp, RingGauge, SemiGauge } from '../components/charts'
+import LegalLinks from '../components/LegalLinks'
 import { Button, CompanyLogo, cx, Logo, LogoMark, PlatformIcon, Reveal, StatusPill, ThemeToggle } from '../components/ui'
 
 function scrollToId(id: string) {
@@ -590,7 +591,10 @@ function Footer() {
           <div className="flex items-center gap-2">
             <LogoMark size={20} /> Internship Saver
           </div>
-          <p>A personal project. © 2026 Mikha. Made in Manila.</p>
+          <div className="flex flex-col items-center gap-1 sm:flex-row sm:gap-5">
+            <p className="text-center">© {new Date().getFullYear()} · Made by Mikhail Respicio</p>
+            <LegalLinks />
+          </div>
         </div>
       </div>
     </footer>
