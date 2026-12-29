@@ -14,10 +14,13 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "lucide-react": "^1.89.0",
     "motion": "^15.0.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

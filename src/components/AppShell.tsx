@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import {
+  Archive,
   LayoutDashboard,
   Layers,
   LogOut,
@@ -18,6 +19,7 @@ const NAV: { route: Route; label: string; icon: typeof LayoutDashboard }[] = [
   { route: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { route: "applications", label: "Applications", icon: Layers },
   { route: "notes", label: "Notes", icon: StickyNote },
+  { route: "archives", label: "Archive", icon: Archive },
   { route: "settings", label: "Settings", icon: Settings },
 ];
 
@@ -68,7 +70,7 @@ function Sidebar() {
       </div>
 
       <nav className="mt-6 flex flex-col gap-1">
-        {NAV.slice(0, 3).map((n) => (
+        {NAV.slice(0, -1).map((n) => (
           <NavItem
             key={n.route}
             {...n}
@@ -92,7 +94,7 @@ function Sidebar() {
           {!collapsed && "Add Application"}
         </button>
         <NavItem
-          {...NAV[3]}
+          {...NAV[NAV.length - 1]}
           active={route === "settings"}
           collapsed={collapsed}
           onClick={() => navigate("settings")}
@@ -233,6 +235,7 @@ function TabBar() {
           </button>
         </div>
         {tab("notes", "Notes", StickyNote)}
+        {tab("archives", "Archive", Archive)}
         {tab("settings", "Settings", Settings)}
       </div>
     </nav>

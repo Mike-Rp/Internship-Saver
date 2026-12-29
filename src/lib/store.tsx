@@ -32,6 +32,8 @@ import {
 
 export type Route =
   | "landing"
+  | "archive"
+  | "archives"
   | "login"
   | "access"
   | "dashboard"
@@ -49,8 +51,8 @@ export interface Toast {
   tone: "success" | "neutral" | "danger";
 }
 
-export const APP_ROUTES: Route[] = ["dashboard", "applications", "notes", "settings"];
-const ALL_ROUTES: Route[] = ["landing", "login", "access", ...APP_ROUTES];
+export const APP_ROUTES: Route[] = ["dashboard", "applications", "notes", "archives", "settings"];
+const ALL_ROUTES: Route[] = ["landing", "archive", "login", "access", ...APP_ROUTES];
 
 export function originFrom(el: Element | null | undefined): Origin | undefined {
   if (!el) return undefined;
@@ -118,6 +120,7 @@ interface Store {
 const Ctx = createContext<Store | null>(null);
 
 function readHash(): Route {
+  if (window.location.hash.startsWith("#/archive?")) return "archive";
   const h = window.location.hash.replace("#/", "").replace("#", "") as Route;
   return ALL_ROUTES.includes(h) ? h : "landing";
 }

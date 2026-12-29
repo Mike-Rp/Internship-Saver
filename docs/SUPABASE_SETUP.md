@@ -44,6 +44,25 @@ Deleted records stop appearing in the app. Attachment objects are retained becau
 
 Local automated tests cover the app's persistence flow and use mocked Supabase responses. They do not replace these checks against your configured Auth, database, and Storage policies.
 
+## Public archive and approval
+
+After migration 0004, choose a reviewer in Authentication → Users. In the SQL Editor, replace the placeholder below with that account's UID. Running this again replaces the single reviewer. Keep the real UID out of version control.
+
+```sql
+insert into private.archive_owner(user_id)
+values ('REPLACE_WITH_REVIEWER_UID')
+on conflict (singleton) do update set user_id = excluded.user_id;
+```
+
+The public page at `#/archive` and the homepage request published entries only. All submissions start pending, including the reviewer's own. Submissions stop if there is no reviewer or 250 entries are waiting. The queue cap and duplicate URL checks are not per-visitor rate limits.
+
+Migration 0005 requires a name or nickname for new submissions. Only the reviewer can read it while the entry is pending. Approval clears the name and declining deletes the row. The optional browser copy uses local storage on the current origin and is independent of sign-in.
+
+1. On a test project, submit a public link as a guest and confirm it stays off the homepage and public archive.
+2. Sign in as the reviewer, open Archive in the workspace (`#/archives`) and select In review. The archive checks for updates every 30 seconds while visible, when returning to the tab and when reconnecting.
+3. Approve the test entry and verify its shared link while signed out. Declining removes a pending entry and deleting removes a published one. Both are permanent.
+4. Check that another account sees only published entries and cannot moderate. The database checks the reviewer UID on reads and decisions. Browser clients have no direct table access.
+
 ## Automated checks
 
 ```sh

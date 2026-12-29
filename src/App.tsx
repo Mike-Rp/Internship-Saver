@@ -4,12 +4,14 @@ import { APP_ROUTES, StoreProvider, useStore } from "./lib/store";
 import NoteForm from "./components/NoteForm";
 import NoteDetail from "./components/NoteDetail";
 import AppShell from "./components/AppShell";
+import ArchiveList from "./components/ArchiveList";
 import WorkspaceSkeleton from "./components/WorkspaceSkeleton";
 import ApplicationForm from "./components/ApplicationForm";
 import ApplicationDetail from "./components/ApplicationDetail";
 import { Button, Toaster } from "./components/ui";
 
 const Landing = lazy(() => import("./pages/Landing"));
+const Archive = lazy(() => import("./pages/Archive"));
 const Login = lazy(() => import("./pages/Auth").then((module) => ({ default: module.Login })));
 const Access = lazy(() => import("./pages/Auth").then((module) => ({ default: module.Access })));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -41,6 +43,7 @@ function Routes() {
     <>
       <Suspense fallback={<WorkspaceSkeleton />}>
         {route === "landing" && <Landing />}
+        {route === "archive" && <Archive />}
         {route === "login" && <Login />}
         {route === "access" && <Access />}
         {inApp && user && (
@@ -48,6 +51,7 @@ function Routes() {
             {route === "dashboard" && <Dashboard />}
             {route === "applications" && <Applications />}
             {route === "notes" && <Notes />}
+            {route === "archives" && <ArchiveList key={user.email} workspace />}
             {route === "settings" && <Settings />}
           </AppShell>
         )}

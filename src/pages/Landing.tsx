@@ -5,6 +5,7 @@ import { mockShot, STATUS_META, type Status } from '../lib/data'
 import { useStore } from '../lib/store'
 import { CountUp, RingGauge, SemiGauge } from '../components/charts'
 import LegalLinks from '../components/LegalLinks'
+import ArchiveList from '../components/ArchiveList'
 import { Button, CompanyLogo, cx, Logo, LogoMark, PlatformIcon, Reveal, StatusPill, ThemeToggle } from '../components/ui'
 
 function scrollToId(id: string) {
@@ -31,6 +32,9 @@ function Nav() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1">
+          <button className="press hidden min-h-11 px-3 text-sm font-medium hover:text-accent sm:block" onClick={() => navigate('archive')}>
+            Archive
+          </button>
           <ThemeToggle />
           <Button size="sm" onClick={() => navigate('login')} className="ml-1">
             Log in
@@ -202,6 +206,9 @@ function Hero() {
           </Button>
           <Button size="lg" variant="secondary" onClick={() => navigate('access')}>
             Request access
+          </Button>
+          <Button variant="ghost" className="sm:hidden!" onClick={() => navigate('archive')}>
+            Browse jobs and internships <ArrowRight className="size-4" />
           </Button>
         </motion.div>
         <HeroPreview />
@@ -607,6 +614,7 @@ export default function Landing() {
       <Nav />
       <main>
         <Hero />
+        <ArchiveList preview />
         <Features />
         <How />
       </main>

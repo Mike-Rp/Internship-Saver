@@ -45,6 +45,18 @@ const documents: Record<
         body: "Your account name, email address, sign-in information, application records, notes, links, screenshots, goals, and reminder preferences are processed to provide your account and workspace. Only add information you need for tracking your applications.",
       },
       {
+        title: "Public archive submissions",
+        body: "Your name or nickname is visible to the reviewer while your listing is pending and is removed from the submission when it is approved or declined. By default this browser remembers your name after submission. Anyone using this browser profile may see it. Uncheck the remember option to clear it.",
+      },
+      {
+        title: "Public listing details",
+        body: "The form reads screenshots in your browser to suggest text. Check the text and crop out private information. If you keep an image attached when you submit, the reviewer can see it and it becomes public with the approved listing. Removing the screenshot before submitting keeps the text only.",
+      },
+      {
+        title: "Publication and removal",
+        body: "When you submit a listing, the archive reviewer can see the role, organization, location, description, type and link. Approved listings become public and can be shared. Declined listings are removed. Keep personal information and private links out of submissions. Contact us to request removal.",
+      },
+      {
         title: "Storage and service providers",
         body: "Supabase provides authentication, database storage, and private screenshot storage. Vercel hosts the website. These providers may process technical request information to operate their services. Fonts are loaded from Google Fonts, which receives the requests needed to deliver them.",
       },

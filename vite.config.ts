@@ -5,6 +5,16 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Tesseract requests the exact filename under its language directory.
+        assetFileNames: (asset) => asset.names.includes("eng.traineddata.gz")
+          ? "assets/ocr-[hash]/eng.traineddata.gz"
+          : "assets/[name]-[hash][extname]",
+      },
+    },
+  },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
