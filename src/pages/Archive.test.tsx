@@ -397,3 +397,46 @@ it("lets the reviewer approve a pending listing and requires confirmation to del
     p_id: "asti-research",
   });
 });
+
+it("keeps editing out of ordinary workspaces", async () => {
+  render(<ArchiveList workspace />, { wrapper: StoreProvider });
+  fireEvent.click(await screen.findByText("DOST-ASTI"));
+  expect(screen.queryByText("Edit")).toBeNull();
+});
+
+it.each([true, false])(
+  "edits in place and retries without resubmitting (pending %s)",
+  async (pending) => {
+    const row = { ...entries[1], pending };
+    rpc
+      .mockResolvedValueOnce({ data: { reviewer: true, entries: [row] } })
+      .mockResolvedValueOnce({ error: { code: "23505" } })
+      .mockResolvedValueOnce({ error: null })
+      .mockResolvedValue({
+        data: { reviewer: true, entries: [{ ...row, title: "Updated role" }] },
+      });
+    render(<ArchiveList workspace />, { wrapper: StoreProvider });
+    if (pending) fireEvent.click(await screen.findByText("In review (1)"));
+    fireEvent.click(await screen.findByText(row.organization));
+    fireEvent.click(screen.getByText("Edit"));
+    expect(screen.queryByText("Your name or nickname")).toBeNull();
+    fireEvent.change(screen.getByDisplayValue(row.title), { target: { value: " Updated role " } });
+    fireEvent.click(screen.getByText("Save changes"));
+    await screen.findByText("This link has already been submitted.");
+    expect((screen.getByDisplayValue("Updated role") as HTMLInputElement).value).toBe(
+      " Updated role ",
+    );
+    fireEvent.click(screen.getByText("Save changes"));
+    await screen.findByText("Updated role");
+    expect(rpc).toHaveBeenNthCalledWith(3, "edit_archive", {
+      p_id: row.id,
+      p_pending: pending,
+      p_title: "Updated role",
+      p_type: row.type,
+      p_location: row.location,
+      p_url: row.url,
+      p_organization: row.organization,
+      p_details: row.details,
+    });
+  },
+);

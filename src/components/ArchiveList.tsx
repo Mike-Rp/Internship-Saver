@@ -1,10 +1,11 @@
-import { ArrowRight, ArrowUpRight, ChevronDown, Link2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Link2, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   archiveHash,
   readArchiveFilters,
   type ArchiveFilters,
   type ArchiveData,
+  type ArchiveEntry,
 } from "../lib/archive";
 import { readArchive, moderateArchive, type Decision } from "../lib/archiveApi";
 import ArchiveForm from "./ArchiveForm";
@@ -54,6 +55,7 @@ export default function ArchiveList({
   const [data, setData] = useState<ArchiveData>();
   const [failed, setFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [editing, setEditing] = useState<ArchiveEntry>();
   const [form, setForm] = useState(false);
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -202,6 +204,17 @@ export default function ArchiveList({
           }}
         />
       )}
+      {reviewer && editing && (
+        <ArchiveForm
+          editing={editing}
+          close={() => setEditing(undefined)}
+          onSaved={() => {
+            setEditing(undefined);
+            toast("Listing updated");
+            reload();
+          }}
+        />
+      )}
       {failed && (
         <div className="mt-4 flex items-center gap-3">
           <p role="alert">Couldn't load the latest listings.</p>
@@ -256,20 +269,23 @@ export default function ArchiveList({
       {data && (
         <div className="card mt-5 divide-y divide-line px-4 md:px-6 wrap-anywhere">
           {entries.map(
-            ({
-              id,
-              type,
-              organization,
-              title,
-              location,
-              details,
-              url,
-              source,
-              submitterName,
-              contributorName,
-              hasImage,
-              imageCount,
-            }) => (
+            (
+              {
+                id,
+                type,
+                organization,
+                title,
+                location,
+                details,
+                url,
+                source,
+                submitterName,
+                contributorName,
+                hasImage,
+                imageCount,
+              },
+              index,
+            ) => (
               <details key={id} open={!preview && listing === id} className="group">
                 <summary className="press flex cursor-pointer list-none items-center gap-3 rounded-xl py-5 md:gap-4 [&::-webkit-details-marker]:hidden">
                   <CompanyLogo name={organization} />
@@ -326,6 +342,13 @@ export default function ArchiveList({
                     )}
                     {reviewer && (
                       <>
+                        <Button
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() => setEditing(entries[index])}
+                        >
+                          <Pencil className="size-4" /> Edit
+                        </Button>
                         {pending && (
                           <Button disabled={busy} onClick={() => decide(id, "approve")}>
                             Approve

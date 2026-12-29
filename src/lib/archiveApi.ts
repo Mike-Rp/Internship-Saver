@@ -58,3 +58,21 @@ export async function moderateArchive(id: string, action: Decision) {
   const { error } = await database().rpc("moderate_archive", { p_id: id, p_action: action });
   if (error) throw error;
 }
+
+export async function editArchive(
+  id: string,
+  pending: boolean,
+  fields: Omit<Listing, "id" | "hasImage">,
+) {
+  const { error } = await database().rpc("edit_archive", {
+    p_id: id,
+    p_pending: pending,
+    p_type: fields.type,
+    p_title: fields.title,
+    p_organization: fields.organization,
+    p_location: fields.location,
+    p_details: fields.details,
+    p_url: fields.url,
+  });
+  if (error) throw error;
+}
