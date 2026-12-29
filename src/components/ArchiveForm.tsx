@@ -156,6 +156,7 @@ export default function ArchiveForm({
   }
   const [name, setName] = useState(rememberedName);
   const [remember, setRemember] = useState(true);
+  const [publicCredit, setPublicCredit] = useState(false);
   const [storageWarning, setStorageWarning] = useState("");
   function forget() {
     try {
@@ -192,6 +193,7 @@ export default function ArchiveForm({
     setError("");
     try {
       await submitArchive({
+        publicCredit,
         images,
         submitterName,
         type,
@@ -352,8 +354,17 @@ export default function ArchiveForm({
                   aria-describedby="submission-name-help"
                 />
                 <p id="submission-name-help" className="text-xs text-muted">
-                  Only the reviewer sees your name. It won’t appear on the listing.
+                  The reviewer sees your name. Public credit is optional.
                 </p>
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="size-4 shrink-0 accent-accent"
+                    checked={publicCredit}
+                    onChange={(event) => setPublicCredit(event.target.checked)}
+                  />
+                  Show my name publicly on this listing after approval
+                </label>
                 <label className="flex min-h-11 items-center gap-2 text-sm">
                   <input
                     type="checkbox"

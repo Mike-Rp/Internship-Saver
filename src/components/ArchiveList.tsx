@@ -9,6 +9,7 @@ import {
 import { readArchive, moderateArchive, type Decision } from "../lib/archiveApi";
 import ArchiveForm from "./ArchiveForm";
 import ArchiveImage from "./ArchiveImage";
+import ArchiveDescription from "./ArchiveDescription";
 import ApplicationTypeBadge from "./ApplicationTypeBadge";
 import { useStore } from "../lib/store";
 import { Button, CompanyLogo, ConfirmDialog, PlatformIcon, Segmented, TextInput } from "./ui";
@@ -265,7 +266,9 @@ export default function ArchiveList({
               url,
               source,
               submitterName,
+              contributorName,
               hasImage,
+              imageCount,
             }) => (
               <details key={id} open={!preview && listing === id} className="group">
                 <summary className="press flex cursor-pointer list-none items-center gap-3 rounded-xl py-5 md:gap-4 [&::-webkit-details-marker]:hidden">
@@ -282,6 +285,12 @@ export default function ArchiveList({
                           <span className="wrap-anywhere">Source: {source.label}</span>
                         </span>
                       </span>
+                      {!pending && contributorName && (
+                        <span className="mt-1 block text-xs text-muted">
+                          Contributed by{" "}
+                          <bdi className="font-semibold text-fg">{contributorName}</bdi>
+                        </span>
+                      )}
                     </span>
                     <span className="block text-sm text-muted md:w-60">{location}</span>
                   </span>
@@ -297,8 +306,8 @@ export default function ArchiveList({
                       Submitted by <bdi className="font-semibold text-fg">{submitterName}</bdi>
                     </p>
                   )}
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap">{details}</p>
-                  {hasImage && <ArchiveImage id={id} title={title} />}
+                  <ArchiveDescription text={details} />
+                  {hasImage && <ArchiveImage id={id} title={title} count={imageCount} />}
                   {pending && <p className="mt-3 text-sm text-muted">{url}</p>}
                   <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
                     <a

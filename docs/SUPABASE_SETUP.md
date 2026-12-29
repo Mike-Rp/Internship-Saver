@@ -56,7 +56,7 @@ on conflict (singleton) do update set user_id = excluded.user_id;
 
 The public page at `#/archive` and the homepage request published entries only. All submissions start pending, including the reviewer's own. Submissions stop if there is no reviewer or 250 entries are waiting. The queue cap and duplicate URL checks are not per-visitor rate limits.
 
-Migration 0005 requires a name or nickname for new submissions. Only the reviewer can read it while the entry is pending. Approval clears the name and declining deletes the row. The optional browser copy uses local storage on the current origin and is independent of sign-in.
+Migration 0005 requires a name or nickname for new submissions. Only the reviewer can read it while the entry is pending. Approval clears the private name and declining deletes the row. Migration 0008 keeps a separate public credit only when the contributor opts in through `submit_credited_listing`. The optional browser copy is independent of public credit and sign-in.
 
 1. On a test project, submit a public link as a guest and confirm it stays off the homepage and public archive.
 2. Sign in as the reviewer, open Archive in the workspace (`#/archives`) and select In review. The archive checks for updates every 30 seconds while visible, when returning to the tab and when reconnecting.

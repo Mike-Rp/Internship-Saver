@@ -5,6 +5,7 @@ import { normalizeHttpUrl } from "./urls";
 export type Decision = "approve" | "decline" | "delete";
 export type Submission = Omit<Listing, "id" | "hasImage"> & {
   submitterName: string;
+  publicCredit: boolean;
   images: string[];
 };
 
@@ -26,7 +27,11 @@ export async function readArchive(workspace: boolean): Promise<ArchiveData> {
 
 export async function submitArchive(entry: Submission) {
   const { error } = await database().rpc(
-    entry.images.length ? "submit_archive_gallery" : "submit_archive",
+    entry.publicCredit
+      ? "submit_credited_listing"
+      : entry.images.length
+        ? "submit_archive_gallery"
+        : "submit_archive",
     {
       ...(entry.images.length
         ? { p_images: entry.images.map((image) => image.split(",")[1]) }

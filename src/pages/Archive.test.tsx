@@ -175,6 +175,51 @@ it("opens an individual shared listing and offers manual copying when clipboard 
   expect(screen.getAllByText("Internship").length).toBeGreaterThan(0);
 });
 
+it("shows public credit before opening details and toggles multiline descriptions", async () => {
+  rpc.mockResolvedValue({
+    data: {
+      reviewer: false,
+      entries: [
+        { ...entries[0], contributorName: "Mike", details: "First line\nMore information" },
+        entries[1],
+      ],
+    },
+  });
+  render(<PublicView />, { wrapper: StoreProvider });
+  expect((await screen.findByText("Mike")).closest("summary")).toBeTruthy();
+  fireEvent.click(screen.getByText("DOST-ASTI"));
+  const toggle = screen.getByText("See more");
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle);
+  expect(screen.getByText("See less").getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+});
+
+it("shows screenshot counts before and during gallery loading", async () => {
+  rpc.mockResolvedValueOnce({
+    data: {
+      reviewer: false,
+      entries: [1, 3, 0].map((imageCount, i) => ({
+        ...entries[i],
+        hasImage: imageCount > 0,
+        imageCount,
+      })),
+    },
+  });
+  const { container } = render(<PublicView />, { wrapper: StoreProvider });
+  await screen.findByText("DOST-ASTI");
+  container.querySelectorAll("summary").forEach((summary) => fireEvent.click(summary));
+  expect(screen.getByText("View 1 screenshot")).toBeTruthy();
+  expect(screen.queryByText("View 0 screenshots")).toBeNull();
+  expect(rpc).toHaveBeenCalledOnce();
+  rpc.mockReturnValueOnce(new Promise(() => {}));
+  fireEvent.click(screen.getByText("View 3 screenshots"));
+  expect(
+    screen.getByRole("button", { name: /Loading 3 screenshots/ }).getAttribute("aria-busy"),
+  ).toBe("true");
+});
+
 it("keeps pending entries off the public page even when the response includes them", async () => {
   rpc.mockResolvedValue({
     data: { reviewer: true, entries: [entries[0], { ...entries[1], pending: true }] },

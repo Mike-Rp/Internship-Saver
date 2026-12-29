@@ -46,7 +46,7 @@ const documents: Record<
       },
       {
         title: "Public archive submissions",
-        body: "Your name or nickname is visible to the reviewer while your listing is pending and is removed from the submission when it is approved or declined. By default this browser remembers your name after submission. Anyone using this browser profile may see it. Uncheck the remember option to clear it.",
+        body: "The reviewer sees your name or nickname while your listing is pending. If you choose public credit, your name appears on the approved listing until removed. Otherwise it is deleted after review. By default this browser remembers your name after submission. Anyone using this browser profile may see it. Uncheck the remember option to clear the browser copy.",
       },
       {
         title: "Public listing details",

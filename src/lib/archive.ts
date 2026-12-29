@@ -24,6 +24,8 @@ export type Listing = {
 };
 
 export type ArchiveEntry = Listing & {
+  imageCount?: number;
+  contributorName?: string;
   pending: boolean;
   submitterName?: string;
   source: ReturnType<typeof listingSource>;
